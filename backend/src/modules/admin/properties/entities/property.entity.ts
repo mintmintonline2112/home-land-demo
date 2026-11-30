@@ -1,6 +1,6 @@
 /**
  * Bảng properties: nhà đăng bán (listing) — tên, slug, địa chỉ, giá, phòng ngủ / tắm, diện tích, thông số, mô tả, tiện ích, bộ ảnh, SEO.
- * Dùng bởi: properties.service.ts, properties.controller.ts, modules/client/properties, database/seeding (property.seed.ts).
+ * Dùng bởi: properties.service.ts, properties.controller.ts, modules/client/properties.
  * Lưu ý: description là văn bản thường, các đoạn cách nhau bằng một dòng trống; amenities là mảng chuỗi; images là mảng {src, alt}
  * (src là link https hoặc đường dẫn uploads/... của Thư viện), ảnh đầu tiên là ảnh bìa; type / region khớp frontend config/property-search.ts.
  * Khóa nguồn chống trùng listing crawl; baths hỗ trợ số lẻ. Toạ độ trống thì nhà không hiện trên bản đồ.

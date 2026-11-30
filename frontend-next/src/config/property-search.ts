@@ -1,8 +1,8 @@
 /**
  * Lựa chọn của ô tìm nhà: khu vực (chia nhóm Nam / Bắc California), loại nhà, khoảng giá, số phòng ngủ, cách sắp xếp, nhãn vùng.
  * Dùng bởi: hero (bố cục search), trang /properties (thanh lọc + sắp xếp), Footer, section property-grid.
- * Lưu ý: value của khu vực có thể là nhiều thành phố nối bằng "|" (VD Bay Area); backend so khớp từng tên với thành phố / khu phố của nhà,
- * và tự hiểu từ khoá "Orange County" / "Bay Area" / "Silicon Valley" (backend property-search.ts — thêm thành phố thì sửa cả hai nơi).
+ * Lưu ý: 9 khu trong AREA_GROUPS khớp menu Areas (site-menu.ts, backend menu.seed.ts) — đổi khu thì sửa cả ba nơi. value có thể nối nhiều
+ * thành phố bằng "|"; backend so khớp từng tên với thành phố / khu phố của nhà (backend property-search.ts).
  * Giá trong PRICE_RANGES tính bằng nghìn USD ("800-1200" = $800k — $1.2M, "2000+" = trên $2M). Nhà "Luxury" = giá từ $5M
  * (LUXURY_PRICE_RANGE, dùng cho mục menu Buy → Luxury).
  */
@@ -12,40 +12,17 @@ export type SearchOption = { value: string; label: string };
 
 export type SearchOptionGroup = { label: string; options: SearchOption[] };
 
-const ORANGE_COUNTY_CITIES = [
-  "Irvine",
-  "Newport Beach",
-  "Tustin",
-  "Villa Park",
-  "Anaheim Hills",
-  "Orange",
-  "Garden Grove",
-  "Westminster",
-  "Costa Mesa",
-  "Huntington Beach",
-  "Fountain Valley",
-];
-
-const SILICON_VALLEY_CITIES = ["San Jose", "Palo Alto", "Mountain View", "Sunnyvale", "Cupertino", "Santa Clara"];
-
-const BAY_AREA_CITIES = ["San Francisco", "Oakland", "Berkeley", "Fremont", ...SILICON_VALLEY_CITIES];
-
 export const AREA_GROUPS: SearchOptionGroup[] = [
   {
     label: "Southern California",
     options: [
       { value: "Irvine", label: "Irvine" },
-      { value: "Newport Beach", label: "Newport Beach" },
-      { value: "Tustin", label: "Tustin & North Tustin" },
-      { value: "Villa Park", label: "Villa Park" },
-      { value: "Anaheim Hills", label: "Anaheim Hills" },
-      { value: "Orange", label: "Orange" },
-      { value: "Garden Grove", label: "Garden Grove" },
-      { value: "Westminster", label: "Westminster (Little Saigon)" },
       { value: "Costa Mesa", label: "Costa Mesa" },
-      { value: "Huntington Beach", label: "Huntington Beach" },
+      { value: "Tustin", label: "Tustin" },
       { value: "Fountain Valley", label: "Fountain Valley" },
-      { value: ORANGE_COUNTY_CITIES.join("|"), label: "Greater Orange County" },
+      { value: "Newport Beach", label: "Newport Beach" },
+      { value: "Huntington Beach", label: "Huntington Beach" },
+      { value: "San Diego", label: "San Diego" },
     ],
   },
   {
@@ -53,11 +30,6 @@ export const AREA_GROUPS: SearchOptionGroup[] = [
     options: [
       { value: "San Francisco", label: "San Francisco" },
       { value: "San Jose", label: "San Jose" },
-      { value: "Oakland", label: "Oakland" },
-      { value: "Berkeley", label: "Berkeley" },
-      { value: "Fremont", label: "Fremont" },
-      { value: SILICON_VALLEY_CITIES.join("|"), label: "Silicon Valley" },
-      { value: BAY_AREA_CITIES.join("|"), label: "Bay Area" },
     ],
   },
 ];

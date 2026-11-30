@@ -1,7 +1,8 @@
 /**
- * Chạy lần lượt các seed: quyền → vai trò → nhân viên → blog → trang → định nghĩa section → menu → nhà đăng bán.
+ * Chạy lần lượt các seed: quyền → vai trò → nhân viên → blog → trang → định nghĩa section → menu.
  * Dùng bởi: src/seed.ts (qua seeding.module.ts).
- * Lưu ý: giữ đúng thứ tự — vai trò cần quyền, nhân viên cần vai trò.
+ * Lưu ý: giữ đúng thứ tự — vai trò cần quyền, nhân viên cần vai trò. Không seed nhà đăng bán: nhà thật nhập từ Admin → Thu thập nhà
+ * (Zillow) hoặc nhập tay.
  */
 import { Injectable } from '@nestjs/common';
 import { PermissionSeed } from './seeds/permission.seed';
@@ -11,7 +12,6 @@ import { BlogSeed } from './seeds/blog.seed';
 import { PageSeed } from './seeds/page.seed';
 import { SectionDefinitionSeed } from './seeds/section-definition.seed';
 import { MenuSeed } from './seeds/menu.seed';
-import { PropertySeed } from './seeds/property.seed';
 
 @Injectable()
 export class SeedingService {
@@ -23,7 +23,6 @@ export class SeedingService {
     private readonly pageSeed: PageSeed,
     private readonly sectionDefinitionSeed: SectionDefinitionSeed,
     private readonly menuSeed: MenuSeed,
-    private readonly propertySeed: PropertySeed,
   ) {}
 
   async run(): Promise<void> {
@@ -35,6 +34,5 @@ export class SeedingService {
     await this.pageSeed.run();
     await this.sectionDefinitionSeed.run();
     await this.menuSeed.run();
-    await this.propertySeed.run();
   }
 }

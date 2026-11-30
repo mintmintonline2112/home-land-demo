@@ -1,7 +1,7 @@
 /**
  * Lưu nhà đăng bán (tự sinh slug không trùng, tự lấy toạ độ từ địa chỉ khi chưa có) và đọc nhà đang hiện cho website:
  * tìm + lọc + chia trang, điểm ghim bản đồ, thẻ nhỏ theo id, chi tiết theo slug, danh sách slug cho sitemap.
- * Dùng bởi: properties.controller.ts (admin), modules/client/properties (API công khai), database/seeding (property.seed.ts).
+ * Dùng bởi: properties.controller.ts (admin), modules/client/properties (API công khai).
  * Lưu ý: website chỉ thấy nhà isActive = 1. Lọc chạy trong SQL (đủ cho hàng chục nghìn nhà); điểm bản đồ trả tối đa MAP_POINT_LIMIT,
  * vượt thì `truncated = true` để website xin lại theo khung bản đồ đang xem. Sửa địa chỉ mà không gửi toạ độ thì toạ độ được tính lại;
  * geocoding không tìm thấy địa chỉ thì dùng tâm thành phố (cityCenterOf) — admin nhập toạ độ tay nếu cần chính xác.

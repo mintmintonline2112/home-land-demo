@@ -19,7 +19,7 @@ const COLUMN_TITLE = "mb-5 text-sm font-bold tracking-md text-light uppercase";
 
 const CONTACT_ROW = "flex items-start gap-3 text-sm leading-relaxed text-light/65";
 
-const FOOTER_AREA_NAMES = ["Irvine", "Newport Beach", "Anaheim Hills", "San Francisco", "San Jose"];
+const FOOTER_AREA_NAMES = ["Irvine", "Newport Beach", "Costa Mesa", "San Francisco", "San Jose"];
 
 const FOOTER_AREAS = AREA_GROUPS.flatMap((group) => group.options).filter((option) =>
   FOOTER_AREA_NAMES.includes(option.value),
