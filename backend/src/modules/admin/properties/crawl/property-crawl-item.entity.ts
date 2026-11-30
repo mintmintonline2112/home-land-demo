@@ -1,5 +1,5 @@
 /**
- * Lưu bản xem trước listing tách khỏi bảng nhà công khai, duy nhất theo lượt crawl và mã Zillow.
+ * Lưu bản xem trước listing tách khỏi bảng nhà công khai, duy nhất theo lượt crawl và mã nguồn.
  * Dùng bởi: property-crawl.service.ts để phân trang, chọn nhập và theo dõi bản ghi đã nhập.
  */
 import { Column, Entity, Index } from 'typeorm';

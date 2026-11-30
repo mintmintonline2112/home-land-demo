@@ -5,8 +5,11 @@
 import { adminApi } from '@/app/admin/_lib/admin-api';
 import type { Property } from '@/app/admin/(protected)/properties/_lib/property.service';
 
+export type CrawlRunMode = 'zillow' | 'browser' | 'open-tab';
+
 export type CrawlRun = {
   id: number;
+  mode: CrawlRunMode;
   status: 'queued' | 'running' | 'completed' | 'partial' | 'failed' | 'cancelled' | 'blocked';
   pages: number;
   found: number;
@@ -58,7 +61,9 @@ export const CALIFORNIA_CRAWL_URLS = CALIFORNIA_COUNTIES.map((county) =>
 const ENDPOINT = 'admin/property-crawl';
 export const propertyCrawlService = {
   list: () => adminApi.get<CrawlRun[]>(ENDPOINT),
-  start: (input: { urls: string[]; startPage?: number; maxPages: number; maxListings: number }) => adminApi.post<CrawlRun>(ENDPOINT, input),
+  browserSource: () => adminApi.get<{ host: string | null; issue: string | null }>(`${ENDPOINT}/browser-source`),
+  start: (input: { mode?: Exclude<CrawlRunMode, 'open-tab'>; urls: string[]; startPage?: number; maxPages: number; maxListings: number }) => adminApi.post<CrawlRun>(ENDPOINT, input),
+  captureOpenTab: () => adminApi.post<CrawlRun>(`${ENDPOINT}/open-tab`),
   resume: (id: number, input: { additionalPages: number; additionalListings: number }) => adminApi.post<CrawlRun>(`${ENDPOINT}/${id}/resume`, input),
   cancel: (id: number) => adminApi.post<CrawlRun>(`${ENDPOINT}/${id}/cancel`),
   items: (id: number, page: number) => adminApi.get<CrawlItemsPage>(`${ENDPOINT}/${id}/items?page=${page}`),

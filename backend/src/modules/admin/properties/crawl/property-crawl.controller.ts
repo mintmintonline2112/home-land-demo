@@ -2,7 +2,8 @@
  * API quản trị crawl Zillow: tạo / dừng lượt, xem tiến độ, xem trước và nhập listing đã chọn.
  * Dùng bởi: admin/property-crawl; dùng quyền PROPERTY hiện có để không cần cấp thêm quyền ngoài quản lý nhà.
  */
-import { Body, Controller, Get, Param, ParseIntPipe, Post, Query, SetMetadata, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, ParseIntPipe, Post, Query, Req, SetMetadata, UseGuards } from '@nestjs/common';
+import type { Request } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAdminAuthGuard } from 'src/common/guards/jwt-auth/jwt-auth-admin.guard';
 import { PermissionGuard } from 'src/common/guards/admin/permission.guard';
@@ -20,9 +21,25 @@ export class PropertyCrawlController {
   @SetMetadata('permissions', ['PROPERTY_LIST'])
   list() { return this.crawl.listRuns(); }
 
+  @Get('browser-source')
+  @SetMetadata('permissions', ['PROPERTY_LIST'])
+  browserSource() { return this.crawl.browserSource(); }
+
   @Post()
   @SetMetadata('permissions', ['PROPERTY_LIST', 'PROPERTY_CREATE'])
   start(@Body() input: StartPropertyCrawlDto) { return this.crawl.start(input); }
+
+  @Post('open-tab')
+  @SetMetadata('permissions', ['PROPERTY_LIST', 'PROPERTY_CREATE'])
+  captureOpenTab(@Req() request: Request) {
+    const local = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i;
+    if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress ?? '') ||
+      !local.test(request.headers.host ?? '') || request.headers['x-forwarded-for'] ||
+      (request.headers.origin && !/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(request.headers.origin))) {
+      throw new ForbiddenException('Tính năng đọc tab chỉ dùng qua CMS local.');
+    }
+    return this.crawl.captureOpenTab();
+  }
 
   @Get(':id/selection')
   @SetMetadata('permissions', ['PROPERTY_LIST', 'PROPERTY_CREATE', 'PROPERTY_UPDATE'])

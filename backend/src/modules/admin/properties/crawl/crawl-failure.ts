@@ -29,6 +29,18 @@ export function parseRetryAfter(value: unknown, now = Date.now()): number {
   return Number.isFinite(date) ? Math.min(Math.max(0, date - now), 86400000) : 0;
 }
 
+export function requireHtmlResponse(status: number, contentType: unknown, retryHeader: unknown): void {
+  const retryAfter = parseRetryAfter(retryHeader);
+  if ([401, 403, 405, 429].includes(status)) {
+    throw new CrawlFailure(`HTTP_${status}`, `Nguồn chặn yêu cầu (HTTP ${status}). Đã giữ mốc trang.`, false, true, Math.max(retryAfter, 60000));
+  }
+  if ([408, 425, 500, 502, 503, 504].includes(status)) {
+    throw new CrawlFailure(`HTTP_${status}`, `Nguồn tạm thời lỗi HTTP ${status}.`, true, false, retryAfter);
+  }
+  if (status !== 200) throw new CrawlFailure(`HTTP_${status}`, `Nguồn trả HTTP ${status}.`);
+  if (!String(contentType).toLowerCase().includes('text/html')) throw new CrawlFailure('CONTENT_TYPE', 'Nguồn không trả HTML.');
+}
+
 export function classifyCrawlFailure(error: unknown): CrawlFailure {
   if (error instanceof CrawlFailure) return error;
   if (axios.isCancel(error)) return new CrawlFailure('CANCELLED', 'Yêu cầu đã được hủy.');

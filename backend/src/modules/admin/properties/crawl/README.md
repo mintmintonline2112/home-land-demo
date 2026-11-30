@@ -1,6 +1,37 @@
-# Thu thập listing Zillow
+# Thu thập listing
 
 Mở **Admin → Bất động sản → Thu thập nhà** (`/admin/property-crawl`).
+
+## Đọc tin đang mở
+
+Trên máy local chạy CMS và Chrome Hani, điền `PROPERTY_CRAWL_OPEN_TAB_PORT` trong `backend/.env`
+bằng cổng `CHROME_DEBUG_PORT` của auto-writer (mặc định `9222`), rồi khởi động lại API.
+Mở một trang chi tiết Zillow trong Chrome Hani và để đúng một tab chi tiết Zillow.
+Chọn **Đọc tin đang mở**, bấm nút đọc và kiểm tra bản xem trước trước khi nhập.
+Mỗi lần bấm đọc một tin và ghi địa chỉ, giá rao, mã MLS nếu hiển thị, loại nhà và thông số có sẵn.
+Tác vụ chỉ đọc tab đang có và không lưu nội dung mô tả, ảnh hay thông tin phiên đăng nhập.
+
+## URL chi tiết qua trình duyệt
+
+Chọn **URL chi tiết qua trình duyệt** và dán tối đa 60 URL HTTPS, mỗi dòng một trang chi tiết
+từ website đối tác đã cấp quyền. Chrome / Chromium của backend mở từng URL và lưu kết quả vào phần
+xem trước hiện có. Admin xem ảnh qua liên kết nguồn, kiểm tra và chọn tin cần nhập. Ảnh lưu dưới dạng URL.
+
+Cài Chrome / Chromium trên máy chạy API và đặt `PROPERTY_CRAWL_CHROME_PATH` thành đường dẫn tuyệt đối
+tới executable. Trên Linux, API cần chạy bằng tài khoản hỗ trợ Chromium sandbox. Đặt
+`PROPERTY_CRAWL_BROWSER_HOST` thành hostname chính xác của nguồn. `listings.example.com` trong `.env.example`
+là giá trị minh họa. Khi bạn có link tìm kiếm Zillow, chọn **Trang tìm kiếm Zillow**. Nếu ảnh đăng trên
+CDN khác, điền `PROPERTY_CRAWL_BROWSER_IMAGE_HOSTS` với danh sách hostname cách nhau bằng dấu phẩy.
+Chạy `npm run db:run` để thêm cột chế độ, rồi khởi động lại API. Chrome chạy trong một phiên riêng cho từng URL.
+
+Trang chi tiết cần xuất bản JSON-LD `RealEstateListing` với `mainEntity` là `Apartment`, `House` hoặc
+`SingleFamilyResidence`, hoặc cung cấp loại nhà qua `accommodationCategory`. `Offer` cần `businessFunction`
+là `Sell`, `availability` là `InStock` hoặc `PreOrder`, giá nguyên dương và `priceCurrency` là `USD`.
+Nguồn có thể xuất dữ liệu ở JSON-LD nhúng sẵn hoặc tạo từ JavaScript trên cùng host. Nếu nhận `403`, `429`
+hoặc trang xác minh, worker dừng tại URL đó. Các URL chuyển hướng cần thay bằng URL chi tiết đích.
+Chế độ này dành cho nguồn đối tác và tách khỏi luồng tìm kiếm Zillow bên dưới.
+
+## Trang tìm kiếm Zillow
 
 1. Dán URL trang tìm kiếm Zillow, mỗi dòng một URL. Nút **Điền URL 58 county California** tạo các điểm bắt đầu theo county.
 2. Chọn **Trang bắt đầu trên Zillow** (mặc định 1) và số trang / listing tối đa. Ví dụ bắt đầu 6, lấy 5 trang sẽ xử lý trang 6–10 nếu nguồn còn trang và chưa chạm giới hạn listing. Preset county dùng trang bắt đầu 1, tối đa 300 trang / 10.000 listing.
@@ -77,7 +108,7 @@ log ghi `crawl.import.cache_refresh_failed`, cache public vẫn hết hạn theo
 | Timeout, lỗi kết nối tạm thời, HTTP 408/425/500/502/503/504, deadlock | Tối đa 3 lần retry thêm cho cùng trang, chờ 5 / 15 / 45 giây, hoặc lâu hơn nếu có Retry-After |
 | Hết retry | `failed` nếu chưa có dữ liệu, `partial` nếu đã có; giữ URL để admin tiếp tục |
 | HTTP 401/403/405/429 hoặc nhận diện trang xác minh kể cả HTTP 200 | `blocked`, giữ URL, không tự retry; tạm nghỉ nguồn tối thiểu 60 giây hoặc theo Retry-After trước khi cho tiếp tục |
-| Một lượt đang bị nguồn chặn và còn thời gian nghỉ | Các lượt khác trong cùng database cũng tạm ngừng gọi Zillow; hủy lượt không bỏ thời gian nghỉ đã lưu |
+| Một lượt đang bị nguồn chặn và còn thời gian nghỉ | Các lượt khác cùng chế độ thu thập tạm ngừng gọi nguồn; hủy lượt vẫn giữ thời gian nghỉ đã lưu |
 | JSON/cấu trúc HTML đổi hoặc lỗi không được phân loại tạm thời | Dừng với mã lỗi; cần kiểm tra parser/nguồn |
 | Admin hủy hoặc app shutdown | Hủy HTTP đang chờ trong process hiện tại; không commit dữ liệu sau hủy, giữ mốc phục hồi sau shutdown |
 

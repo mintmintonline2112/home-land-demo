@@ -2,9 +2,14 @@
  * Kiểm tra giới hạn công việc crawl và danh sách bản xem trước được admin chọn nhập.
  * Dùng bởi: property-crawl.controller.ts; giới hạn áp dụng cả giao diện lẫn gọi API trực tiếp.
  */
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import type { CrawlRunMode } from '../property-crawl-run.entity';
 
 export class StartPropertyCrawlDto {
+  @IsOptional()
+  @IsIn(['zillow', 'browser'])
+  mode?: Exclude<CrawlRunMode, 'open-tab'>;
+
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(60)

@@ -12,13 +12,16 @@ import { AppCacheService } from 'src/common/cache/app-cache.service';
 import { CACHE_NS } from 'src/common/cache/cache-keys';
 import { generateUniqueSlug } from 'src/common/helpers/slug.helper';
 import { Property } from '../entities/property.entity';
-import { PropertyCrawlRun } from './property-crawl-run.entity';
+import { PropertyCrawlRun, type CrawlRunMode } from './property-crawl-run.entity';
 import { PropertyCrawlItem } from './property-crawl-item.entity';
 import { type CrawlPage, parseZillowPage, validateZillowUrl } from './zillow-parser';
 import { ImportCrawledPropertiesDto, ResumePropertyCrawlDto, StartPropertyCrawlDto } from './dto/crawl-request.dto';
 import { withZillowPageNumber, zillowPageNumber } from './zillow-pagination';
-import { BLOCKED_FAILURE_CODES, classifyCrawlFailure, MAX_PAGE_RETRIES, retryDelayMs } from './crawl-failure';
+import { BLOCKED_FAILURE_CODES, classifyCrawlFailure, CrawlFailure, MAX_PAGE_RETRIES, retryDelayMs } from './crawl-failure';
 import { downloadZillowHtml } from './zillow-download';
+import { browserListingUrl, getBrowserListingConfiguration } from './browser-listing-source';
+import { readBrowserListing } from './browser-listing-reader';
+import { openTabPort, readOpenZillowTab } from './zillow-open-tab';
 
 const WORKER_INTERVAL_MS = 3000;
 const MAX_ACTIVE_RUNS = 5;
@@ -108,17 +111,56 @@ export class PropertyCrawlService extends BaseService<PropertyCrawlRun, number> 
   }
 
   async start(input: StartPropertyCrawlDto): Promise<PropertyCrawlRun> {
-    let urls: string[];
-    try { urls = [...new Set(input.urls.map((url) => input.startPage === undefined ? validateZillowUrl(url) : withZillowPageNumber(url, input.startPage)))]; }
-    catch { throw new BadRequestException('URL phải là HTTPS trên zillow.com và searchQueryState hợp lệ, không kèm tài khoản hoặc cổng riêng.'); }
+    const mode = input.mode ?? 'zillow';
+    const urls = this.startUrls(input, mode);
     return this.withDatabaseLock('admission', (connection) => this.transaction(connection, async (manager) => {
       const repository = manager.getRepository(PropertyCrawlRun);
       await this.checkQueueCapacity(repository);
       return repository.save(repository.create({
-        status: 'queued', pendingUrls: urls, visitedUrls: [], pages: 0, found: 0, skipped: 0,
+        mode, status: 'queued', pendingUrls: urls, visitedUrls: [], pages: 0, found: 0, skipped: 0,
         maxPages: input.maxPages, maxListings: input.maxListings, messages: [],
       }));
     }), true);
+  }
+
+  browserSource() {
+    const { source, issue } = getBrowserListingConfiguration();
+    return { host: source?.host ?? null, issue };
+  }
+
+  async captureOpenTab(): Promise<PropertyCrawlRun> {
+    const port = openTabPort();
+    if (!port) throw new BadRequestException('Thêm PROPERTY_CRAWL_OPEN_TAB_PORT vào backend/.env để kết nối Chrome Hani trên máy này.');
+    return this.withDatabaseLock('open-tab', async (connection) => {
+      const listing = await readOpenZillowTab(port);
+      return this.transaction(connection, async (manager) => {
+        const runs = manager.getRepository(PropertyCrawlRun);
+        const run = await runs.save(runs.create({
+          mode: 'open-tab', status: 'completed', pages: 1, found: 1, skipped: 0,
+          maxPages: 1, maxListings: 1, pendingUrls: [], visitedUrls: [listing.sourceUrl], messages: [],
+        }));
+        await manager.getRepository(PropertyCrawlItem).insert({ ...listing, runId: run.id, fetchedAt: new Date(), propertyId: null });
+        return run;
+      });
+    }, true);
+  }
+
+  private startUrls(input: StartPropertyCrawlDto, mode: CrawlRunMode): string[] {
+    if (mode === 'browser') {
+      const { source, issue } = getBrowserListingConfiguration();
+      if (!source) throw new BadRequestException(issue);
+      const hosts = new Set([source.host]);
+      return [...new Set(input.urls.map((value) => {
+        const url = browserListingUrl(value, hosts);
+        if (!url) throw new BadRequestException(`URL chi tiết phải dùng HTTPS trên ${source.host}.`);
+        return url;
+      }))];
+    }
+    try {
+      return [...new Set(input.urls.map((url) => input.startPage === undefined ? validateZillowUrl(url) : withZillowPageNumber(url, input.startPage)))];
+    } catch {
+      throw new BadRequestException('URL phải là HTTPS trên zillow.com và searchQueryState hợp lệ, không kèm tài khoản hoặc cổng riêng.');
+    }
   }
 
   async listRuns() {
@@ -126,9 +168,10 @@ export class PropertyCrawlService extends BaseService<PropertyCrawlRun, number> 
     return runs.map((run) => {
       const lastUrl = run.visitedUrls[run.visitedUrls.length - 1] ?? null;
       const nextUrl = run.pendingUrls[0] ?? null;
+      const browser = run.mode !== 'zillow';
       return { ...run, checkpoint: {
-        lastUrl, lastPage: lastUrl ? zillowPageNumber(lastUrl) : null,
-        nextUrl, nextPage: nextUrl ? zillowPageNumber(nextUrl) : null,
+        lastUrl, lastPage: lastUrl ? (browser ? run.pages : zillowPageNumber(lastUrl)) : null,
+        nextUrl, nextPage: nextUrl ? (browser ? run.pages + 1 : zillowPageNumber(nextUrl)) : null,
       } };
     });
   }
@@ -144,7 +187,7 @@ export class PropertyCrawlService extends BaseService<PropertyCrawlRun, number> 
         throw new ConflictException(`Nguồn đang yêu cầu tạm nghỉ. Có thể thử lại sau ${Math.ceil((run.nextAttemptAt.getTime() - Date.now()) / 1000)} giây.`);
       }
       await this.checkQueueCapacity(repository);
-      this.restoreLegacyCheckpoint(run);
+      if (run.mode === 'zillow') this.restoreLegacyCheckpoint(run);
       run.maxPages = run.pages + input.additionalPages;
       run.maxListings = await manager.getRepository(PropertyCrawlItem).countBy({ runId: id }) + input.additionalListings;
       run.status = 'queued';
@@ -152,7 +195,8 @@ export class PropertyCrawlService extends BaseService<PropertyCrawlRun, number> 
       run.nextAttemptAt = null;
       run.lastError = null;
       run.lastErrorCode = null;
-      this.appendMessage(run, `Tiếp tục từ trang ${zillowPageNumber(run.pendingUrls[0])}. Thêm tối đa ${input.additionalPages} trang / ${input.additionalListings} tin.`);
+      const checkpoint = run.mode === 'browser' ? `URL chi tiết ${run.pages + 1}` : `trang ${zillowPageNumber(run.pendingUrls[0])}`;
+      this.appendMessage(run, `Tiếp tục từ ${checkpoint}. Thêm tối đa ${input.additionalPages} trang / ${input.additionalListings} tin.`);
       return repository.save(run);
     }), true);
   }
@@ -197,7 +241,8 @@ export class PropertyCrawlService extends BaseService<PropertyCrawlRun, number> 
   }
 
   async importItems(runId: number, input: ImportCrawledPropertiesDto) {
-    await this.getRun(runId);
+    const run = await this.getRun(runId);
+    const source = run.mode === 'browser' ? 'browser' : 'zillow';
     const result = await this.withDatabaseLock('import', (connection) => this.transaction(connection, async (manager) => {
       const itemRepository = manager.getRepository(PropertyCrawlItem);
       const selected = await itemRepository.find({ where: { runId, id: In(input.itemIds) }, order: { sourceKey: 'ASC' }, lock: { mode: 'pessimistic_write' } });
@@ -206,15 +251,17 @@ export class PropertyCrawlService extends BaseService<PropertyCrawlRun, number> 
       const properties = manager.getRepository(Property);
       for (const item of selected) {
         if (item.propertyId) { counts.skipped++; continue; }
-        const existing = await properties.findOne({ where: { source: 'zillow', sourceKey: item.sourceKey }, withDeleted: true, lock: { mode: 'pessimistic_write' } });
+        const existing = await properties.findOne({ where: { source, sourceKey: item.sourceKey }, withDeleted: true, lock: { mode: 'pessimistic_write' } });
         if (existing?.deletedAt || (existing?.lastCrawledAt && existing.lastCrawledAt >= item.fetchedAt)) { counts.skipped++; continue; }
-        const values = { ...item.data, lastCrawledAt: item.fetchedAt };
+        const values = { ...item.data, source, sourceKey: item.sourceKey, sourceUrl: item.sourceUrl, lastCrawledAt: item.fetchedAt };
         let property: Property;
         if (existing) {
+          if (existing.description !== null) delete values.description;
           await properties.update(existing.id, values);
           property = existing;
         } else {
-          const slug = await generateUniqueSlug(properties, `${String(item.data.title).slice(0, 180)}-zillow-${item.sourceKey}`);
+          const key = source === 'browser' ? item.sourceKey.slice(0, 16) : item.sourceKey;
+          const slug = await generateUniqueSlug(properties, `${String(item.data.title).slice(0, 180)}-${source}-${key}`);
           property = await properties.save(properties.create({ ...values, slug, isActive: input.publish, isFeatured: false }));
         }
         await itemRepository.update(item.id, { propertyId: property.id });
@@ -233,6 +280,13 @@ export class PropertyCrawlService extends BaseService<PropertyCrawlRun, number> 
     return downloadZillowHtml(url, this.activeRequest?.controller.signal);
   }
 
+  private async readPage(mode: CrawlRunMode, url: string, signal: AbortSignal): Promise<CrawlPage> {
+    if (mode !== 'browser') return parseZillowPage(await this.downloadPage(url), url);
+    const { source, issue } = getBrowserListingConfiguration();
+    if (!source) throw new CrawlFailure('BROWSER_UNAVAILABLE', issue);
+    return readBrowserListing(url, source, signal);
+  }
+
   processNextPage(): Promise<void> {
     if (this.processing) return this.processing;
     if (this.stopped) return Promise.resolve();
@@ -244,12 +298,14 @@ export class PropertyCrawlService extends BaseService<PropertyCrawlRun, number> 
   private async processLockedPage(connection: QueryRunner): Promise<void> {
     const repository = connection.manager.getRepository(PropertyCrawlRun);
     const now = new Date();
-    const coolingDown = await repository.createQueryBuilder('run').where('run.lastErrorCode IN (:...codes)', { codes: BLOCKED_FAILURE_CODES })
-      .andWhere('run.nextAttemptAt > :now', { now }).getExists();
-    if (coolingDown || this.stopped) return;
-    const run = await repository.createQueryBuilder('run').where('run.status IN (:...statuses)', { statuses: ['queued', 'running'] })
-      .andWhere('(run.nextAttemptAt IS NULL OR run.nextAttemptAt <= :now)', { now })
-      .orderBy('COALESCE(run.lastProcessedAt, run.createdAt)', 'ASC').addOrderBy('run.id', 'ASC').getOne();
+    const coolingDown = await repository.createQueryBuilder('cooldown').select('cooldown.mode', 'mode').distinct(true)
+      .where('cooldown.lastErrorCode IN (:...codes)', { codes: BLOCKED_FAILURE_CODES })
+      .andWhere('cooldown.nextAttemptAt > :now', { now }).getRawMany<{ mode: CrawlRunMode }>();
+    if (this.stopped) return;
+    const eligible = repository.createQueryBuilder('run').where('run.status IN (:...statuses)', { statuses: ['queued', 'running'] })
+      .andWhere('(run.nextAttemptAt IS NULL OR run.nextAttemptAt <= :now)', { now });
+    if (coolingDown.length) eligible.andWhere('run.mode NOT IN (:...modes)', { modes: coolingDown.map(({ mode }) => mode) });
+    const run = await eligible.orderBy('COALESCE(run.lastProcessedAt, run.createdAt)', 'ASC').addOrderBy('run.id', 'ASC').getOne();
     if (!run) return;
     const claimed = await repository.update({ id: run.id, status: In(['queued', 'running']) }, { status: 'running' });
     if (!claimed.affected) return;
@@ -259,7 +315,7 @@ export class PropertyCrawlService extends BaseService<PropertyCrawlRun, number> 
     const started = Date.now();
     try {
       if (!url) throw new Error('Hàng đợi URL rỗng.');
-      const page = parseZillowPage(await this.downloadPage(url), url);
+      const page = await this.readPage(run.mode, url, controller.signal);
       if (this.stopped || controller.signal.aborted) return;
       await this.persistPage(connection, run.id, url, page, started);
     } catch (error) {

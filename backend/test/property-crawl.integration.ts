@@ -15,6 +15,8 @@ import { Properties1792050784497 } from 'src/database/migrations/1792050784497-p
 import { PropertyCoordinates1792134797782 } from 'src/database/migrations/1792134797782-property_coordinates';
 import { PropertyCrawl1792200000000 } from 'src/database/migrations/1792200000000-property_crawl';
 import { CrawlResilience1792200100000 } from 'src/database/migrations/1792200100000-crawl_resilience';
+import { PropertyCrawlMode1792301700000 } from 'src/database/migrations/1792301700000-property_crawl_mode';
+import type { CrawlPage } from 'src/modules/admin/properties/crawl/zillow-parser';
 import { Property } from 'src/modules/admin/properties/entities/property.entity';
 import { PropertyCrawlItem } from 'src/modules/admin/properties/crawl/property-crawl-item.entity';
 import { PropertyCrawlRun } from 'src/modules/admin/properties/crawl/property-crawl-run.entity';
@@ -28,7 +30,7 @@ async function main() {
   const databaseName = `crawl_check_${randomBytes(6).toString('hex')}`;
   const connection = await createConnection({ host: process.env.DB_HOST, port: Number(process.env.DB_PORT || 3306), user: process.env.DB_USERNAME, password: process.env.DB_PASSWORD });
   let created = false;
-  const database = new DataSource({ ...createTypeOrmOptionsFromEnv({ ...process.env, DB_NAME: databaseName }), entities: [Property, PropertyCrawlRun, PropertyCrawlItem], migrations: [Properties1792050784497, PropertyCoordinates1792134797782, PropertyCrawl1792200000000, CrawlResilience1792200100000] });
+  const database = new DataSource({ ...createTypeOrmOptionsFromEnv({ ...process.env, DB_NAME: databaseName }), entities: [Property, PropertyCrawlRun, PropertyCrawlItem], migrations: [Properties1792050784497, PropertyCoordinates1792134797782, PropertyCrawl1792200000000, CrawlResilience1792200100000, PropertyCrawlMode1792301700000] });
   try {
     await connection.query(`CREATE DATABASE \`${databaseName}\``);
     created = true;
@@ -60,6 +62,7 @@ async function main() {
     downloader.downloadPage = downloadFixture;
     await assert.rejects(() => service.start({ urls: ['https://127.0.0.1/private'], maxPages: 2, maxListings: 10 }));
     const run = await service.start({ urls: ['https://www.zillow.com/ca/'], maxPages: 2, maxListings: 10 });
+    assert.equal(run.mode, 'zillow');
     await service.processNextPage();
     assert.equal((await service.getRun(run.id)).status, 'running');
     assert.equal(await properties.count(), 0);
@@ -210,6 +213,9 @@ async function main() {
     pageLimit = 2;
     const fairFirst = await service.start({ urls: ['https://www.zillow.com/ca/'], maxPages: 2, maxListings: 100 });
     const fairSecond = await service.start({ urls: ['https://www.zillow.com/ca/'], maxPages: 1, maxListings: 100 });
+    const fairFixtureTime = Date.now();
+    await runs.update(fairFirst.id, { createdAt: new Date(fairFixtureTime - 2000) });
+    await runs.update(fairSecond.id, { createdAt: new Date(fairFixtureTime - 1000) });
     await service.processNextPage();
     await service.processNextPage();
     assert.equal((await service.getRun(fairFirst.id)).pages, 1);
@@ -291,13 +297,60 @@ async function main() {
     assert.equal(lastSelectionPage.importedTotal, 5);
     assert.ok(lastSelectionPage.items.every((item) => globalSelection.itemIds.includes(item.id)));
     assert.ok(!(await service.listItems(selectionRun.id, 1)).items.slice(0, 5).some((item) => globalSelection.itemIds.includes(item.id)));
+    await service.cancel(selectionRun.id);
+
+    const cooldownRun = await service.start({ urls: ['https://www.zillow.com/ca/'], maxPages: 1, maxListings: 1 });
+    await runs.update(cooldownRun.id, { status: 'blocked', lastErrorCode: 'HTTP_403', nextAttemptAt: new Date(Date.now() + 60000) });
+    process.env.PROPERTY_CRAWL_BROWSER_HOST = 'listings.partner.test';
+    process.env.PROPERTY_CRAWL_CHROME_PATH = process.execPath;
+    await assert.rejects(() => service.start({ mode: 'browser', urls: ['https://www.zillow.com/ca/'], maxPages: 1, maxListings: 1 }));
+    const browserUrls = ['https://listings.partner.test/homes/first', 'https://listings.partner.test/homes/second'];
+    const browserRun = await service.start({ mode: 'browser', urls: browserUrls, maxPages: 1, maxListings: 1 });
+    const browserVisits: string[] = [];
+    const browserWorker = service as unknown as { readPage: (mode: string, url: string) => Promise<CrawlPage> };
+    browserWorker.readPage = async (mode, url) => {
+      assert.equal(mode, 'browser');
+      browserVisits.push(url);
+      const sourceKey = `fixture-${new URL(url).pathname.split('/').pop()}`;
+      return { listings: [{ sourceKey, sourceUrl: url, data: { title: 'Browser fixture', city: 'Irvine', state: 'CA', type: 'condo', price: 500000, region: 'california', description: 'Fixture description' } }], total: 1, skipped: 0, nextUrl: null, limitedBySource: false };
+    };
+    await service.processNextPage();
+    assert.equal((await service.getRun(browserRun.id)).status, 'partial');
+    assert.equal((await service.listRuns()).find(({ id }) => id === browserRun.id)?.checkpoint.nextUrl, browserUrls[1]);
+    await service.resume(browserRun.id, { additionalPages: 1, additionalListings: 1 });
+    await service.processNextPage();
+    assert.deepEqual(browserVisits, browserUrls);
+    assert.equal((await service.getRun(browserRun.id)).status, 'completed');
+    const browserItems = await service.listItems(browserRun.id, 1);
+    assert.equal(browserItems.total, 2);
+    assert.deepEqual(await service.importItems(browserRun.id, { itemIds: browserItems.items.map(({ id }) => id), publish: false }), { created: 2, updated: 0, skipped: 0 });
+    const browserProperty = await properties.findOneByOrFail({ source: 'browser', sourceKey: 'fixture-first' });
+    assert.equal(browserProperty.description, 'Fixture description');
+    assert.equal(browserProperty.sourceUrl, browserUrls[0]);
+    assert.equal(Boolean(browserProperty.isActive), false);
+
+    if (process.env.CRAWL_CHECK_OPEN_TAB === '1') {
+      const before = await properties.count();
+      const capture = await service.captureOpenTab();
+      assert.equal(capture.mode, 'open-tab');
+      assert.equal(capture.status, 'completed');
+      assert.deepEqual(capture.pendingUrls, []);
+      const preview = await service.listItems(capture.id, 1);
+      assert.equal(preview.total, 1);
+      assert.equal(preview.items[0].data.source, 'zillow');
+      assert.equal(await properties.count(), before);
+      console.log('PASS: one open tab saved as a preview without importing it.');
+    }
+
     const runner = database.createQueryRunner();
+    await new PropertyCrawlMode1792301700000().down(runner);
     await new CrawlResilience1792200100000().down(runner);
     await new PropertyCrawl1792200000000().down(runner);
     await new PropertyCrawl1792200000000().up(runner);
     await new CrawlResilience1792200100000().up(runner);
+    await new PropertyCrawlMode1792301700000().up(runner);
     await runner.release();
-    console.log('PASS: migrations, import, checkpoints, persistent retry/exhaustion, 429 cooldown, fair scheduling, two-worker exclusion, cancel/shutdown recovery, atomic page rollback and cache failure after import.');
+    console.log('PASS: migrations, import, checkpoints, browser mode, persistent retry/exhaustion, 429 cooldown, fair scheduling, two-worker exclusion, cancel/shutdown recovery, atomic page rollback and cache failure after import.');
   } finally {
     if (database.isInitialized) await database.destroy();
     if (created && /^crawl_check_[a-f0-9]{12}$/.test(databaseName)) await connection.query(`DROP DATABASE \`${databaseName}\``);
@@ -305,4 +358,4 @@ async function main() {
   }
 }
 
-void main().catch((error: unknown) => { console.error(error instanceof Error ? error.message : 'Kiểm thử thất bại'); process.exitCode = 1; });
+void main().catch((error: unknown) => { console.error(error instanceof Error ? error.stack : 'Kiểm thử thất bại'); process.exitCode = 1; });

@@ -1,15 +1,19 @@
 /**
- * Lưu hàng đợi crawl bền vững, URL chờ, tiến độ và lỗi của mỗi lượt thu thập Zillow.
+ * Lưu hàng đợi crawl bền vững, URL chờ, tiến độ và lỗi của mỗi lượt thu thập.
  * Dùng bởi: property-crawl.service.ts; không lưu HTML hoặc thông tin đăng nhập nguồn.
  */
 import { Column, Entity, Index } from 'typeorm';
 import { BaseEntity } from 'src/common/base/base.entity';
 
 export type CrawlRunStatus = 'queued' | 'running' | 'completed' | 'partial' | 'failed' | 'cancelled' | 'blocked';
+export type CrawlRunMode = 'zillow' | 'browser' | 'open-tab';
 
 @Entity('property_crawl_runs')
 @Index('IDX_crawl_run_schedule', ['status', 'nextAttemptAt'])
 export class PropertyCrawlRun extends BaseEntity {
+  @Column({ type: 'varchar', length: 20, default: 'zillow' })
+  mode: CrawlRunMode;
+
   @Column({ type: 'varchar', length: 20, default: 'queued' })
   status: CrawlRunStatus;
 

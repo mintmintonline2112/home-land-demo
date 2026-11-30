@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Màn hình crawl Zillow: chọn phạm vi, theo dõi tiến độ, xem nguồn và nhập các nhà được chọn vào CMS.
+ * Màn hình thu thập nhà: chọn nguồn, theo dõi tiến độ, xem trước và nhập các nhà được chọn vào CMS.
  * Dùng bởi: property-crawl/page.tsx; checkbox đầu bảng chỉ chọn nhà chưa nhập trong tối đa 50 dòng đang hiển thị.
  * Lưu ý: đổi trang hoặc lượt sẽ bỏ chọn; nhà đã nhập bị khóa, nhập lỗi giữ lựa chọn của trang hiện tại.
  */
@@ -13,7 +13,7 @@ import { useAdminAuth } from '@/app/admin/_auth/AuthProvider';
 import { getErrorMessage } from '@/app/admin/_lib/api-error';
 import { adminRoutes } from '@/config/routes';
 import { formatUsd, PROPERTY_QUERY_KEY } from '@/app/admin/(protected)/properties/_lib/property.service';
-import { CALIFORNIA_CRAWL_URLS, propertyCrawlService } from '../_lib/property-crawl.service';
+import { CALIFORNIA_CRAWL_URLS, type CrawlRunMode, propertyCrawlService } from '../_lib/property-crawl.service';
 
 const STATUS_LABELS = {
   queued: 'Đang chờ', running: 'Đang thu thập', completed: 'Đã xử lý hết URL',
@@ -25,7 +25,9 @@ const INPUT_CLASS = 'w-full rounded-lg border border-slate-300 bg-white p-3 text
 export function PropertyCrawlScreen() {
   const { hasPermission } = useAdminAuth();
   const queryClient = useQueryClient();
+  const [mode, setMode] = useState<CrawlRunMode>('zillow');
   const [urls, setUrls] = useState('https://www.zillow.com/ca/');
+  const [detailUrls, setDetailUrls] = useState('');
   const [maxPages, setMaxPages] = useState(5);
   const [maxListings, setMaxListings] = useState(200);
   const [startPage, setStartPage] = useState(1);
@@ -40,8 +42,12 @@ export function PropertyCrawlScreen() {
   const canRead = hasPermission('PROPERTY_LIST');
   const canCreate = hasPermission('PROPERTY_CREATE');
   const canImport = canCreate && hasPermission('PROPERTY_UPDATE');
+  const browserMode = mode === 'browser';
+  const openTabMode = mode === 'open-tab';
+  const browserSource = useQuery({ queryKey: ['property-crawl-browser-source'], queryFn: propertyCrawlService.browserSource, enabled: canRead && browserMode });
   const runs = useQuery({ queryKey: ['property-crawl'], queryFn: propertyCrawlService.list, enabled: canRead, refetchInterval: 4000 });
   const active = runs.data?.find((run) => run.id === activeId) ?? (activeId === null ? runs.data?.[0] : undefined);
+  const activeBrowser = active?.mode === 'browser' || active?.mode === 'open-tab';
   const items = useQuery({
     queryKey: ['property-crawl-items', active?.id, page, active?.found],
     queryFn: () => propertyCrawlService.items(active!.id, page), enabled: canRead && Boolean(active),
@@ -76,10 +82,13 @@ export function PropertyCrawlScreen() {
     event.preventDefault();
     setBusy(true);
     try {
-      const run = await propertyCrawlService.start({ urls: urls.split(/\r?\n/).map((url) => url.trim()).filter(Boolean), startPage, maxPages, maxListings });
+      const entries = (browserMode ? detailUrls : urls).split(/\r?\n/).map((url) => url.trim()).filter(Boolean);
+      const run = openTabMode ? await propertyCrawlService.captureOpenTab() : await propertyCrawlService.start(browserMode
+        ? { mode: 'browser', urls: entries, maxPages: entries.length, maxListings: entries.length }
+        : { urls: entries, startPage, maxPages, maxListings });
       selectRun(run.id);
       await queryClient.invalidateQueries({ queryKey: ['property-crawl'] });
-      toast.success('Đã thêm lượt crawl vào hàng đợi.');
+      toast.success(openTabMode ? 'Đã đọc tin đang mở. Kiểm tra trong phần xem trước.' : 'Đã thêm lượt crawl vào hàng đợi.');
     } catch (error) { toast.error(getErrorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -97,7 +106,10 @@ export function PropertyCrawlScreen() {
     if (!active) return;
     setBusy(true);
     try {
-      await propertyCrawlService.resume(active.id, { additionalPages, additionalListings });
+      const remaining = active.pendingUrls.length;
+      await propertyCrawlService.resume(active.id, activeBrowser
+        ? { additionalPages: remaining, additionalListings: remaining }
+        : { additionalPages, additionalListings });
       await queryClient.invalidateQueries({ queryKey: ['property-crawl'] });
       toast.success('Đã tiếp tục từ mốc đã lưu, giữ nguyên các listing đã thu thập.');
     } catch (error) { toast.error(getErrorMessage(error)); }
@@ -130,34 +142,53 @@ export function PropertyCrawlScreen() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-3xl font-semibold">Thu thập nhà từ Zillow</h1><p className="mt-2 text-sm text-slate-600">Xem trước listing California, kiểm tra nguồn và chọn nhà để nhập vào CMS.</p></div>
+        <div><h1 className="text-3xl font-semibold">Thu thập nhà</h1><p className="mt-2 text-sm text-slate-600">Xem trước listing California, kiểm tra nguồn và chọn nhà để nhập vào CMS.</p></div>
         <Link href={adminRoutes.properties.list} className="admin-secondary-button">Nhà đăng bán</Link>
       </div>
 
       <form onSubmit={handleStart} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold">Tạo lượt thu thập</h2>
-          <button type="button" className="admin-secondary-button" disabled={busy || !canCreate} onClick={() => {
+          {mode === 'zillow' && <button type="button" className="admin-secondary-button" disabled={busy || !canCreate} onClick={() => {
             setUrls(CALIFORNIA_CRAWL_URLS.join('\n')); setStartPage(1); setMaxPages(300); setMaxListings(10000);
-          }}>Điền URL 58 county California</button>
+          }}>Điền URL 58 county California</button>}
         </div>
-        <label className="block space-y-2 text-sm font-medium">URL tìm kiếm Zillow, mỗi dòng một URL
-          <textarea className={INPUT_CLASS} rows={5} value={urls} required disabled={!canCreate || busy} onChange={(event) => setUrls(event.target.value)} />
+        <label className="block w-full max-w-[384px] space-y-2 text-sm font-medium">Cách thu thập
+          <select className={INPUT_CLASS} value={mode} disabled={busy || !canCreate} onChange={(event) => setMode(event.target.value as CrawlRunMode)}>
+            <option value="zillow">Trang tìm kiếm Zillow</option>
+            <option value="browser">URL chi tiết qua trình duyệt</option>
+            <option value="open-tab">Đọc tin đang mở</option>
+          </select>
         </label>
-        <p className="text-sm text-slate-600">Chỉ nhận nhà có địa chỉ California, thuộc loại house, condo hoặc townhouse và đang bán / sắp mở bán. URL toàn bang có thể bị nguồn giới hạn kết quả; chia theo county giúp mở rộng phạm vi nhưng không bảo đảm lấy đủ mọi tin.</p>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <label className="space-y-2 text-sm font-medium">Trang bắt đầu trên Zillow
-            <input className={INPUT_CLASS} type="number" required min={1} max={1000} value={startPage} disabled={!canCreate || busy} onChange={(event) => setStartPage(Number(event.target.value))} />
+        {openTabMode ? <p className="text-sm text-slate-600">Mở một trang chi tiết Zillow trong Chrome Hani trên máy này, rồi bấm đọc. Mỗi lần đọc tạo bản xem trước cho một tin.</p> : browserMode ? <>
+          <label className="block space-y-2 text-sm font-medium">URL chi tiết, mỗi dòng một URL
+            <textarea className={INPUT_CLASS} rows={5} value={detailUrls} required disabled={!canCreate || busy || !browserSource.data?.host} onChange={(event) => setDetailUrls(event.target.value)} />
           </label>
-          <label className="space-y-2 text-sm font-medium">Số trang thu thập tối đa
-            <input className={INPUT_CLASS} type="number" required min={1} max={1000} value={maxPages} disabled={!canCreate || busy} onChange={(event) => setMaxPages(Number(event.target.value))} />
+          <p role="status" className="text-sm text-slate-600">
+            {browserSource.isLoading ? 'Đang kiểm tra nguồn trình duyệt…' : browserSource.isError ? getErrorMessage(browserSource.error) : browserSource.data?.host
+              ? `Nguồn đã cấu hình: ${browserSource.data.host}. Nhập tối đa 60 URL trang chi tiết.`
+              : (browserSource.data?.issue ?? 'Backend chưa cấu hình nguồn và Chrome cho chế độ này.')}
+          </p>
+          {browserSource.data && !browserSource.data.host && <button type="button" className="admin-secondary-button" disabled={busy || !canCreate} onClick={() => setMode('zillow')}>Chuyển sang Trang tìm kiếm Zillow</button>}
+        </> : <>
+          <label className="block space-y-2 text-sm font-medium">URL tìm kiếm Zillow, mỗi dòng một URL
+            <textarea className={INPUT_CLASS} rows={5} value={urls} required disabled={!canCreate || busy} onChange={(event) => setUrls(event.target.value)} />
           </label>
-          <label className="space-y-2 text-sm font-medium">Giới hạn listing
-            <input className={INPUT_CLASS} type="number" required min={1} max={20000} value={maxListings} disabled={!canCreate || busy} onChange={(event) => setMaxListings(Number(event.target.value))} />
-          </label>
-        </div>
-        <p className="text-sm text-slate-600">Ví dụ: bắt đầu trang 1, lấy tối đa 5 trang → trang 1–5 nếu chưa chạm giới hạn listing. Để lấy tiếp lượt cũ, dùng nút Crawl tiếp ở phía dưới.</p>
-        <button className="admin-primary-button" disabled={busy || !canCreate} type="submit">{busy ? 'Đang xử lý…' : 'Bắt đầu thu thập'}</button>
+          <p className="text-sm text-slate-600">Chỉ nhận nhà có địa chỉ California, thuộc loại house, condo hoặc townhouse và đang bán / sắp mở bán. URL toàn bang có thể bị nguồn giới hạn kết quả; chia theo county giúp mở rộng phạm vi nhưng không bảo đảm lấy đủ mọi tin.</p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <label className="space-y-2 text-sm font-medium">Trang bắt đầu trên Zillow
+              <input className={INPUT_CLASS} type="number" required min={1} max={1000} value={startPage} disabled={!canCreate || busy} onChange={(event) => setStartPage(Number(event.target.value))} />
+            </label>
+            <label className="space-y-2 text-sm font-medium">Số trang thu thập tối đa
+              <input className={INPUT_CLASS} type="number" required min={1} max={1000} value={maxPages} disabled={!canCreate || busy} onChange={(event) => setMaxPages(Number(event.target.value))} />
+            </label>
+            <label className="space-y-2 text-sm font-medium">Giới hạn listing
+              <input className={INPUT_CLASS} type="number" required min={1} max={20000} value={maxListings} disabled={!canCreate || busy} onChange={(event) => setMaxListings(Number(event.target.value))} />
+            </label>
+          </div>
+          <p className="text-sm text-slate-600">Ví dụ: bắt đầu trang 1, lấy tối đa 5 trang → trang 1–5 nếu chưa chạm giới hạn listing. Để lấy tiếp lượt cũ, dùng nút Crawl tiếp ở phía dưới.</p>
+        </>}
+        <button className="admin-primary-button" disabled={busy || !canCreate || (browserMode && !browserSource.data?.host)} type="submit">{busy ? 'Đang xử lý…' : openTabMode ? 'Đọc tin đang mở' : 'Bắt đầu thu thập'}</button>
       </form>
 
       <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5" aria-label="Lịch sử thu thập">
@@ -172,7 +203,7 @@ export function PropertyCrawlScreen() {
         ))}</div>
         {active && <>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p role="status">#{active.id}: {STATUS_LABELS[active.status]} · {active.pages}/{active.maxPages} trang nguồn đã xử lý · {active.found} tin hợp lệ · {active.skipped} mục bỏ qua · {active.pendingUrls.length} URL chờ</p>
+            <p role="status">#{active.id}: {STATUS_LABELS[active.status]} · {active.pages}/{active.maxPages} {activeBrowser ? 'URL chi tiết' : 'trang nguồn'} đã xử lý · {active.found} tin hợp lệ · {active.skipped} mục bỏ qua · {active.pendingUrls.length} URL chờ</p>
             {['queued', 'running', 'blocked'].includes(active.status) && <button className="admin-secondary-button" type="button" disabled={busy || !canCreate} onClick={handleCancel}>Dừng lượt này</button>}
           </div>
           <div className="flex flex-wrap gap-4 text-sm text-slate-600" aria-label="Thống kê worker">
@@ -183,28 +214,30 @@ export function PropertyCrawlScreen() {
             {active.lastProcessedAt && <span>Cập nhật gần nhất: {new Date(active.lastProcessedAt).toLocaleString('vi-VN')}</span>}
           </div>
           {active.nextAttemptAt && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-            {active.status === 'queued' ? 'Tự thử lại từ mốc cũ sau' : 'Tạm nghỉ truy cập Zillow đến'} {new Date(active.nextAttemptAt).toLocaleString('vi-VN')}.
+            {active.status === 'queued' ? 'Tự thử lại từ mốc cũ sau' : 'Tạm nghỉ truy cập nguồn đến'} {new Date(active.nextAttemptAt).toLocaleString('vi-VN')}.
             {active.status === 'blocked' && ' Kiểm tra nguồn rồi dùng Crawl tiếp; hệ thống không tự lặp lại trang xác minh.'}
           </p>}
           {active.lastError && <p role="alert" className="break-words text-sm text-red-700">{active.lastErrorCode}: {active.lastError}</p>}
           <div className="space-y-2 rounded-lg bg-slate-50 p-4 text-sm" aria-label="Mốc tiếp tục crawl">
-            <p><strong>Trang nguồn đã xử lý gần nhất:</strong> {active.checkpoint?.lastPage ?? 'Chưa có'}</p>
-            <p><strong>Trang nguồn kế tiếp:</strong> {active.checkpoint?.nextPage ?? (active.pendingUrls.length ? 'Đang tải mốc…' : 'Không còn URL chờ')}</p>
+            <p><strong>{activeBrowser ? 'URL chi tiết đã xử lý gần nhất' : 'Trang nguồn đã xử lý gần nhất'}:</strong> {active.checkpoint?.lastPage ?? 'Chưa có'}</p>
+            <p><strong>{activeBrowser ? 'URL chi tiết kế tiếp' : 'Trang nguồn kế tiếp'}:</strong> {active.checkpoint?.nextPage ?? (active.pendingUrls.length ? 'Đang tải mốc…' : 'Không còn URL chờ')}</p>
             {active.checkpoint?.nextUrl && <a className="block break-all underline" href={active.checkpoint.nextUrl} target="_blank" rel="noopener noreferrer">{active.checkpoint.nextUrl}</a>}
-            <p>Mốc được lưu tự động. Với nhiều county, số trang thuộc URL khu vực kế tiếp, có thể quay về trang 1 của county khác.</p>
+            {!activeBrowser && <p>Mốc được lưu tự động. Với nhiều county, số trang thuộc URL khu vực kế tiếp, có thể quay về trang 1 của county khác.</p>}
           </div>
           {!['queued', 'running'].includes(active.status) && active.pendingUrls.length > 0 && <form onSubmit={handleResume} className="space-y-3 rounded-lg border border-slate-200 p-4">
             <h3 className="text-lg font-semibold">Crawl tiếp từ mốc đã lưu</h3>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="space-y-2 text-sm font-medium">Số trang lấy thêm
-                <input className={INPUT_CLASS} type="number" required min={1} max={1000} value={additionalPages} disabled={busy || !canCreate} onChange={(event) => setAdditionalPages(Number(event.target.value))} />
-              </label>
-              <label className="space-y-2 text-sm font-medium">Số listing lấy thêm tối đa
-                <input className={INPUT_CLASS} type="number" required min={1} max={20000} value={additionalListings} disabled={busy || !canCreate} onChange={(event) => setAdditionalListings(Number(event.target.value))} />
-              </label>
-            </div>
-            <p className="text-sm text-slate-600">Giữ nguyên tin đã thu thập và đã nhập. Nếu lần trước dừng giữa trang vì đủ listing, hệ thống đọc lại trang đó để lấy các tin còn thiếu, tự bỏ qua mã đã có.</p>
-            <button type="submit" className="admin-primary-button" disabled={busy || !canCreate}>{busy ? 'Đang xử lý…' : `Crawl tiếp${active.checkpoint?.nextPage ? ` từ trang ${active.checkpoint.nextPage}` : ''}`}</button>
+            {!activeBrowser && <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="space-y-2 text-sm font-medium">Số trang lấy thêm
+                  <input className={INPUT_CLASS} type="number" required min={1} max={1000} value={additionalPages} disabled={busy || !canCreate} onChange={(event) => setAdditionalPages(Number(event.target.value))} />
+                </label>
+                <label className="space-y-2 text-sm font-medium">Số listing lấy thêm tối đa
+                  <input className={INPUT_CLASS} type="number" required min={1} max={20000} value={additionalListings} disabled={busy || !canCreate} onChange={(event) => setAdditionalListings(Number(event.target.value))} />
+                </label>
+              </div>
+              <p className="text-sm text-slate-600">Giữ nguyên tin đã thu thập và đã nhập. Nếu lần trước dừng giữa trang vì đủ listing, hệ thống đọc lại trang đó để lấy các tin còn thiếu, tự bỏ qua mã đã có.</p>
+            </>}
+            <button type="submit" className="admin-primary-button" disabled={busy || !canCreate}>{busy ? 'Đang xử lý…' : `Crawl tiếp${active.checkpoint?.nextPage ? ` từ ${activeBrowser ? 'URL' : 'trang'} ${active.checkpoint.nextPage}` : ''}`}</button>
           </form>}
           {active.messages.map((message, index) => <p key={index} className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{message}</p>)}
         </>}
@@ -237,9 +270,25 @@ export function PropertyCrawlScreen() {
             </tr></thead>
             <tbody>{items.data?.items.map((item) => <tr key={item.id} className="border-b border-slate-100 align-top">
               <td className="p-3"><input type="checkbox" aria-label={`Chọn ${item.data.title}`} checked={selected.includes(item.id)} disabled={busy || Boolean(item.propertyId) || !canImport} onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, item.id])] : current.filter((id) => id !== item.id))} /></td>
-              <td className="min-w-56 p-3"><strong>{item.data.title}</strong><p className="mt-1">{item.data.status} · {item.data.images?.length ?? 0} ảnh</p><a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block underline">Xem Zillow · {item.sourceKey}</a></td>
+              <td className="min-w-56 p-3">
+                <strong>{item.data.title}</strong><p className="mt-1">{item.data.status} · {item.data.images?.length ?? 0} ảnh</p>
+                <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block underline">{activeBrowser ? 'Xem trang nguồn' : `Xem Zillow · ${item.sourceKey}`}</a>
+                {activeBrowser && (item.data.description || item.data.images?.length) ? <details className="mt-2 max-w-[384px]">
+                  <summary className="cursor-pointer">Mô tả và ảnh</summary>
+                  {item.data.description && <p className="mt-2 whitespace-pre-line break-words">{item.data.description}</p>}
+                  {item.data.images?.length ? <ul className="mt-2 flex flex-wrap gap-2">
+                    {item.data.images.map((image, index) => <li key={image.src}><a href={image.src} target="_blank" rel="noopener noreferrer" className="underline">Ảnh {index + 1}</a></li>)}
+                  </ul> : null}
+                </details> : null}
+              </td>
               <td className="whitespace-nowrap p-3">{formatUsd(item.data.price ?? 0)}</td>
-              <td className="p-3">{item.data.beds ?? '—'} ngủ · {item.data.baths ?? '—'} tắm<br />{item.data.sqft?.toLocaleString() ?? '—'} sqft</td>
+              <td className="p-3">
+                {item.data.beds ?? '—'} ngủ · {item.data.baths ?? '—'} tắm<br />{item.data.sqft?.toLocaleString() ?? '—'} sqft
+                {activeBrowser && <>
+                  {item.data.yearBuilt && <div>Năm xây {item.data.yearBuilt}</div>}
+                  {item.data.listingId && <div>Mã tin {item.data.listingId}</div>}
+                </>}
+              </td>
               <td className="whitespace-nowrap p-3">{new Date(item.fetchedAt).toLocaleString('vi-VN')}</td>
               <td className="p-3">{item.propertyId ? <Link className="underline" href={adminRoutes.properties.edit(item.propertyId)}>Đã nhập #{item.propertyId}</Link> : 'Chưa nhập'}</td>
             </tr>)}</tbody>

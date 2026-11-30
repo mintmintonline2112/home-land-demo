@@ -3,7 +3,7 @@
  * Dùng bởi: property-crawl.service.ts; mọi chuyển hướng đều kiểm tra lại host, hỗ trợ hủy request bằng AbortSignal.
  */
 import axios from 'axios';
-import { CrawlFailure, parseRetryAfter } from './crawl-failure';
+import { CrawlFailure, requireHtmlResponse } from './crawl-failure';
 import { validateZillowUrl } from './zillow-parser';
 
 export async function downloadZillowHtml(input: string, signal?: AbortSignal): Promise<string> {
@@ -17,15 +17,7 @@ export async function downloadZillowHtml(input: string, signal?: AbortSignal): P
       url = validateZillowUrl(new URL(String(response.headers.location), url).href);
       continue;
     }
-    const retryAfter = parseRetryAfter(response.headers['retry-after']);
-    if ([401, 403, 405, 429].includes(response.status)) {
-      throw new CrawlFailure(`HTTP_${response.status}`, `Nguồn chặn yêu cầu (HTTP ${response.status}). Đã giữ mốc trang.`, false, true, Math.max(retryAfter, 60000));
-    }
-    if ([408, 425, 500, 502, 503, 504].includes(response.status)) {
-      throw new CrawlFailure(`HTTP_${response.status}`, `Nguồn tạm thời lỗi HTTP ${response.status}.`, true, false, retryAfter);
-    }
-    if (response.status !== 200) throw new CrawlFailure(`HTTP_${response.status}`, `Nguồn trả HTTP ${response.status}.`);
-    if (!String(response.headers['content-type']).includes('text/html')) throw new CrawlFailure('CONTENT_TYPE', 'Nguồn không trả HTML.');
+    requireHtmlResponse(response.status, response.headers['content-type'], response.headers['retry-after']);
     const html = response.data;
     if (/<title[^>]*>\s*(?:human verification|access denied|just a moment|robot check)/i.test(html)
       || /press\s*(?:&amp;|&)\s*hold\s+to\s+confirm/i.test(html)
