@@ -3,9 +3,11 @@
 /**
  * Bộ ảnh của trang chi tiết nhà dạng slider: ảnh lớn có nút trước / sau, số thứ tự ảnh, vuốt trên điện thoại, phím mũi tên trái / phải;
  * bên dưới là một hàng ảnh nhỏ cuộn ngang, ảnh đang xem luôn được cuộn vào giữa (chỉ cuộn hàng ảnh, không cuộn cả trang).
+ * Góc trên trái ảnh lớn có nhãn trạng thái (For Sale, Coming Soon…; Sold dùng màu đỏ (--danger) để khác biệt).
  * Dùng bởi: app/(site)/properties/[slug]/page.tsx.
  * Lưu ý: ảnh nhỏ dùng bản thu nhỏ của Unsplash (đổi w=1400 thành w=400) để nhẹ; ảnh upload thường không có tham số đó nên giữ nguyên.
  * Hàng ảnh nhỏ để w-0 min-w-full: không có thì 30+ ảnh nhỏ kéo cột lưới của trang rộng ra hàng nghìn px.
+ * Nút trước / sau ẩn trên máy tính, hiện khi rê chuột vào ảnh; màn hình cảm ứng (hover: none) luôn hiện.
  * Phím mũi tên chỉ đổi ảnh khi con trỏ đang ở trong slider (onKeyDown trên khung), không chiếm phím của cả trang.
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from "react";
@@ -17,7 +19,7 @@ const SWIPE_MIN_PX = 40;
 
 const toThumbnail = (src: string) => src.replace("w=1400", "w=400");
 
-export function PropertyGallery({ images, title }: { images: PropertyImage[]; title: string }) {
+export function PropertyGallery({ images, title, status }: { images: PropertyImage[]; title: string; status?: string }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const touchStartXRef = useRef<number | null>(null);
   const thumbnailStripRef = useRef<HTMLDivElement>(null);
@@ -56,7 +58,7 @@ export function PropertyGallery({ images, title }: { images: PropertyImage[]; ti
   }
 
   const arrowClass =
-    "absolute top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center bg-paper/90 text-navy-900 shadow-soft transition-[background-color,opacity] duration-200 ease-brand hover:bg-paper focus-visible:outline-2 focus-visible:outline-navy-800";
+    "absolute top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center border border-white/40 bg-navy-900/35 text-white backdrop-blur-sm transition-[background-color,border-color,color,opacity,transform] duration-300 ease-brand hover:border-white hover:bg-white hover:text-navy-900 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:opacity-0 md:group-hover:opacity-100 [@media(hover:none)]:opacity-100";
 
   return (
     <div
@@ -80,15 +82,25 @@ export function PropertyGallery({ images, title }: { images: PropertyImage[]; ti
           className="h-full w-full object-cover"
           fetchPriority={activeIndex === 0 ? "high" : undefined}
         />
+        {status ? (
+          <span
+            className={cn(
+              "absolute top-4 left-4 px-3 py-1.5 text-2xs font-bold tracking-sm uppercase shadow-soft",
+              status === "Sold" ? "bg-danger text-light" : "bg-navy-800 text-light",
+            )}
+          >
+            {status}
+          </span>
+        ) : null}
         {imageCount > 1 ? (
           <>
-            <button type="button" onClick={showPrevious} aria-label="Previous photo" className={cn(arrowClass, "left-3")}>
-              <ChevronLeft size={22} />
+            <button type="button" onClick={showPrevious} aria-label="Previous photo" className={cn(arrowClass, "left-4 md:-translate-x-2 md:group-hover:translate-x-0")}>
+              <ChevronLeft size={24} strokeWidth={1.5} />
             </button>
-            <button type="button" onClick={showNext} aria-label="Next photo" className={cn(arrowClass, "right-3")}>
-              <ChevronRight size={22} />
+            <button type="button" onClick={showNext} aria-label="Next photo" className={cn(arrowClass, "right-4 md:translate-x-2 md:group-hover:translate-x-0")}>
+              <ChevronRight size={24} strokeWidth={1.5} />
             </button>
-            <span className="absolute right-3 bottom-3 bg-navy-900/80 px-2.5 py-1 text-xs font-semibold tracking-wide text-white" aria-live="polite">
+            <span className="absolute right-4 bottom-4 border border-white/30 bg-navy-900/45 px-3 py-1.5 text-xs font-semibold tracking-[0.12em] text-white tabular-nums backdrop-blur-sm" aria-live="polite">
               {activeIndex + 1} / {imageCount}
             </span>
           </>

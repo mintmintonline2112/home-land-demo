@@ -107,7 +107,7 @@ export default async function PropertyDetailPage({ params }: { params: PropertyP
           <div className="grid items-start gap-9 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
             <div className="grid gap-7">
               <div className="reveal">
-                <PropertyGallery images={property.images} title={property.title} />
+                <PropertyGallery images={property.images} title={property.title} status={property.status} />
               </div>
 
               <Panel title="Overview">
