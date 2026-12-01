@@ -4,13 +4,16 @@
  * Lưu ý: quyền sinh theo entity PROPERTY (PROPERTY_LIST, PROPERTY_CREATE…) — controller phải có trong permission.seed.ts.
  */
 import {
+  Body,
   Controller,
+  Patch,
   SetMetadata,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { BaseController } from 'src/common/base/base.controller';
+import { Permissions } from 'src/common/decorators/permission.decorator';
 import { JwtAdminAuthGuard } from 'src/common/guards/jwt-auth/jwt-auth-admin.guard';
 import { PermissionGuard } from 'src/common/guards/admin/permission.guard';
 import {
@@ -21,6 +24,7 @@ import { CACHE_NS } from 'src/common/cache/cache-keys';
 import { Property } from './entities/property.entity';
 import { CreatePropertyDto } from './dto/create-property.dto';
 import { UpdatePropertyDto } from './dto/update-property.dto';
+import { BulkPropertyVisibilityDto } from './dto/bulk-property-visibility.dto';
 import { PropertiesService } from './properties.service';
 
 @ApiTags('Admin - Properties')
@@ -38,6 +42,12 @@ export class PropertiesController extends BaseController<
 > {
   constructor(private readonly propertiesService: PropertiesService) {
     super(propertiesService, 'Property');
+  }
+
+  @Permissions('UPDATE')
+  @Patch('bulk-visibility')
+  updateVisibility(@Body() input: BulkPropertyVisibilityDto) {
+    return this.propertiesService.updateVisibility(input.ids, input.isActive);
   }
 
   protected override getSearchFields(): (keyof Property)[] {

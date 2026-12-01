@@ -4,12 +4,15 @@
  * Dùng bởi: properties.controller.ts (admin), modules/client/properties (API công khai).
  * Lưu ý: website chỉ thấy nhà isActive = 1. Lọc chạy trong SQL (đủ cho hàng chục nghìn nhà); điểm bản đồ trả tối đa MAP_POINT_LIMIT,
  * vượt thì `truncated = true` để website xin lại theo khung bản đồ đang xem. Sửa địa chỉ mà không gửi toạ độ thì toạ độ được tính lại;
- * geocoding không tìm thấy địa chỉ thì dùng tâm thành phố (cityCenterOf) — admin nhập toạ độ tay nếu cần chính xác.
+ * geocoding không tìm thấy địa chỉ thì các tin ngoài Zillow có thể dùng tâm thành phố. Nhà thiếu toạ độ
+ * (vd nhập từ crawl) được bổ sung qua fillMissingCoordinates, chạy nền mỗi lần API khởi động; nhà không có toạ độ thì không hiện ghim.
  */
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, DeepPartial, EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
+import { Brackets, DeepPartial, EntityManager, In, IsNull, Repository, SelectQueryBuilder } from 'typeorm';
 import { BaseService } from 'src/common/base/base.service';
+import { AppCacheService } from 'src/common/cache/app-cache.service';
+import { CACHE_NS } from 'src/common/cache/cache-keys';
 import { generateUniqueSlug } from 'src/common/helpers/slug.helper';
 import { Property } from './entities/property.entity';
 import { cityCenterOf } from './california-places';
@@ -43,11 +46,14 @@ const hasCoordinates = (data: DeepPartial<Property>) =>
   typeof data.latitude === 'number' && typeof data.longitude === 'number';
 
 @Injectable()
-export class PropertiesService extends BaseService<Property, number> {
+export class PropertiesService extends BaseService<Property, number> implements OnApplicationBootstrap {
+  private readonly logger = new Logger(PropertiesService.name);
+
   constructor(
     @InjectRepository(Property)
     private readonly propertyRepo: Repository<Property>,
     private readonly geocoder: PropertyGeocoderService,
+    private readonly cache: AppCacheService,
   ) {
     super(propertyRepo);
   }
@@ -78,15 +84,66 @@ export class PropertiesService extends BaseService<Property, number> {
       const isMissingCoordinates = existing.latitude === null || existing.longitude === null;
       const shouldGeocode = isLocationChanged || isMissingCoordinates || data.latitude === null;
       if (shouldGeocode) {
-        const coordinates = await this.locate({ ...existing, ...data } as GeocodableAddress);
+        const coordinates = await this.locate({ ...existing, ...data });
         data = { ...data, ...(coordinates ?? (isLocationChanged ? { latitude: null, longitude: null } : {})) };
       }
     }
     return super.update(id, data, manager);
   }
 
-  private async locate(location: GeocodableAddress) {
-    return (await this.geocoder.geocode(location)) ?? cityCenterOf(location.city);
+  async updateVisibility(ids: number[], isActive: boolean): Promise<{ updated: number }> {
+    return this.propertyRepo.manager.transaction(async (manager) => {
+      const properties = manager.getRepository(Property);
+      const selected = await properties.find({
+        where: { id: In(ids) }, select: ['id', 'isActive'], order: { id: 'ASC' }, lock: { mode: 'pessimistic_write' },
+      });
+      if (selected.length !== ids.length) throw new NotFoundException('Một số nhà đã chọn không còn trong danh sách.');
+      const changed = selected.filter((property) => Boolean(property.isActive) !== isActive).map((property) => property.id);
+      if (changed.length) await properties.update({ id: In(changed) }, { isActive });
+      return { updated: changed.length };
+    });
+  }
+
+  onApplicationBootstrap(): void {
+    this.fillMissingCoordinates()
+      .then(async (located) => {
+        if (!located) return;
+        this.logger.log(`Filled coordinates for ${located} properties`);
+        await this.cache.invalidate(CACHE_NS.properties);
+      })
+      .catch((error: Error) => this.logger.warn(`Filling missing coordinates failed: ${error.message}`));
+  }
+
+  async fillMissingCoordinates(ids?: number[]): Promise<number> {
+    if (ids && ids.length === 0) return 0;
+    const query = this.propertyRepo
+      .createQueryBuilder('property')
+      .where(new Brackets((missing) => missing.where('property.latitude IS NULL').orWhere('property.longitude IS NULL')));
+    if (ids) query.andWhere('property.id IN (:...ids)', { ids });
+    const propertiesWithoutCoordinates = await query.getMany();
+    let located = 0;
+    for (const property of propertiesWithoutCoordinates) {
+      const coordinates = await this.locate(property);
+      if (!coordinates) continue;
+      const unchangedAddress = {
+        id: property.id,
+        deletedAt: IsNull(),
+        address: property.address ?? IsNull(),
+        city: property.city,
+        state: property.state ?? IsNull(),
+        zip: property.zip ?? IsNull(),
+      };
+      const result = await this.propertyRepo.update([
+        { ...unchangedAddress, latitude: IsNull() },
+        { ...unchangedAddress, longitude: IsNull() },
+      ], coordinates);
+      located += result.affected ?? 0;
+    }
+    return located;
+  }
+
+  private async locate(location: GeocodableAddress & { source?: string | null }) {
+    return (await this.geocoder.geocode(location)) ?? (location.source === 'zillow' ? null : cityCenterOf(location.city));
   }
 
   private buildActiveQuery(search: PropertySearch): SelectQueryBuilder<Property> {

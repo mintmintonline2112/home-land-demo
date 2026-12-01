@@ -12,9 +12,10 @@ import { PropertyCrawlRun } from './crawl/property-crawl-run.entity';
 import { PropertyCrawlItem } from './crawl/property-crawl-item.entity';
 import { PropertyCrawlController } from './crawl/property-crawl.controller';
 import { PropertyCrawlService } from './crawl/property-crawl.service';
+import { LibraryModule } from '../library/library.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Property, PropertyCrawlRun, PropertyCrawlItem])],
+  imports: [TypeOrmModule.forFeature([Property, PropertyCrawlRun, PropertyCrawlItem]), LibraryModule],
   controllers: [PropertyCrawlController, PropertiesController],
   providers: [PropertiesService, PropertyGeocoderService, PropertyCrawlService],
   exports: [PropertiesService],

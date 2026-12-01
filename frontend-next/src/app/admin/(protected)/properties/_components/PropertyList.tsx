@@ -1,21 +1,24 @@
 'use client';
 
 /**
- * Bảng danh sách nhà đăng bán: ảnh bìa, tên, khu vực, giá, nổi bật, ẩn / hiện, thứ tự; lọc theo loại, vùng, nổi bật, hiện; sửa, xoá;
+ * Bảng danh sách nhà đăng bán: ảnh bìa, tên, khu vực, giá, nổi bật, ẩn / hiện; lọc theo loại, vùng, nổi bật, hiện; sửa, xoá;
  * nút "Nhập nhanh" mở form nhập nhanh (quick-create).
  * Dùng bởi: properties/page.tsx.
  * Lưu ý: bộ lọc boolean gửi 1 / 0 vì cột tinyint của MySQL không so được với chuỗi "true" / "false".
  */
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Zap } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { DataTable } from '@/app/admin/_components/data-table/DataTable';
 import type { TableColumn, TableActionEvent, TableFilterOption } from '@/app/admin/_components/data-table/types';
 import { confirmAction } from '@/app/admin/_lib/confirm';
+import { getErrorMessage } from '@/app/admin/_lib/api-error';
 import { ACTIVE_STATUS_CONFIG } from '@/app/admin/_lib/publish-status';
+import { useAdminAuth } from '@/app/admin/_auth/AuthProvider';
 import {
   PROPERTY_QUERY_KEY,
   PROPERTY_REGION_OPTIONS,
@@ -35,10 +38,12 @@ const YES_NO_OPTIONS = [
 export function PropertyList() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { hasPermission } = useAdminAuth();
+  const [updatingVisibility, setUpdatingVisibility] = useState(false);
 
   const columns: TableColumn<Property>[] = useMemo(
     () => [
-      { key: 'sortOrder', label: 'Thứ tự', type: 'sort', align: 'center' },
+      { key: 'rowNumber', label: 'STT', type: 'index', align: 'center' },
       { key: 'cover', label: 'Ảnh', type: 'image', align: 'center', value: (row) => row.images?.[0]?.src ?? null },
       {
         key: 'title',
@@ -116,6 +121,20 @@ export function PropertyList() {
     }
   }
 
+  async function updateVisibility(rows: Property[], isActive: boolean, clearSelection: () => void) {
+    setUpdatingVisibility(true);
+    try {
+      const { updated } = await propertyService.updateVisibility(rows.map(({ id }) => id), isActive);
+      clearSelection();
+      await queryClient.invalidateQueries({ queryKey: PROPERTY_QUERY_KEY });
+      toast.success(isActive ? `Đã chuyển ${updated} nhà sang Hiển thị.` : `Đã chuyển ${updated} nhà sang Ẩn.`);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setUpdatingVisibility(false);
+    }
+  }
+
   return (
     <DataTable<Property>
       title="Nhà đăng bán"
@@ -131,6 +150,16 @@ export function PropertyList() {
       }
       searchPlaceholder="Tìm theo tên nhà, thành phố, mã tin…"
       filters={filters}
+      selection={hasPermission('PROPERTY_UPDATE') ? {
+        disabled: updatingVisibility,
+        label: (row) => `Chọn ${row.title}`,
+        actions: (rows, clear) => <div className="dt-bulk-actions">
+          <span role="status">Đã chọn {rows.length} nhà</span>
+          <button type="button" className="adm-btn adm-btn--primary" disabled={updatingVisibility || rows.every((row) => row.isActive)} onClick={() => updateVisibility(rows, true, clear)}>Hiển thị các nhà đã chọn</button>
+          <button type="button" className="adm-btn" disabled={updatingVisibility || rows.every((row) => !row.isActive)} onClick={() => updateVisibility(rows, false, clear)}>Ẩn các nhà đã chọn</button>
+          <button type="button" className="adm-btn" disabled={updatingVisibility} onClick={clear}>Bỏ chọn</button>
+        </div>,
+      } : undefined}
       enabledActions={['toggle', 'edit', 'delete']}
       onAction={handleAction}
     />

@@ -9,6 +9,7 @@ export type TableColumnType =
   | 'badge'
   | 'image'
   | 'status'
+  | 'index'
   | 'sort'
   | 'action'
   | 'custom';

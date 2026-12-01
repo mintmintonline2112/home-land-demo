@@ -60,6 +60,11 @@ interface DataTableProps<T extends object> {
   showExport?: boolean;
   onExport?: () => void;
   headerActions?: React.ReactNode;
+  selection?: {
+    label: (row: T) => string;
+    actions: (rows: T[], clear: () => void) => React.ReactNode;
+    disabled?: boolean;
+  };
 }
 
 export function DataTable<T extends object>({
@@ -81,6 +86,7 @@ export function DataTable<T extends object>({
   showExport = false,
   onExport,
   headerActions,
+  selection,
 }: DataTableProps<T>) {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(initialLimit);
@@ -88,6 +94,7 @@ export function DataTable<T extends object>({
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [extraFilters, setExtraFilters] = useState<Record<string, string>>({});
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
 
   useEffect(() => {
     const debounceTimer = setTimeout(() => setSearch(searchInput.trim()), 300);
@@ -98,12 +105,14 @@ export function DataTable<T extends object>({
     setPage(1);
   }, [search, status, extraFilters, limit]);
 
+  useEffect(() => setSelectedKeys([]), [page, limit, search, status, extraFilters]);
+
   const params = useMemo(
     () => ({ page, limit, search, status, ...query, ...extraFilters }),
     [page, limit, search, status, query, extraFilters],
   );
 
-  const { data, isFetching, error } = useQuery({
+  const { data, isFetching, isPlaceholderData, error } = useQuery({
     queryKey: [...queryKey, params],
     queryFn: () => fetcher(params),
     placeholderData: keepPreviousData,
@@ -114,8 +123,14 @@ export function DataTable<T extends object>({
   const currentPage = meta?.page ?? page;
   const totalPages = Math.max(1, meta?.totalPages ?? 1);
   const total = meta?.total ?? rows.length;
-  const rangeStart = total === 0 ? 0 : (currentPage - 1) * limit + 1;
-  const rangeEnd = Math.min(currentPage * limit, total);
+  const pageSize = meta?.limit ?? limit;
+  const rangeStart = total === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const rangeEnd = Math.min(currentPage * pageSize, total);
+  const keyOf = (row: T, index: number) => String((row as Record<string, unknown>)[rowKey] ?? index);
+  const selectedRows = selection && !isPlaceholderData && !error ? rows.filter((row, index) => selectedKeys.includes(keyOf(row, index))) : [];
+  const allSelected = rows.length > 0 && selectedRows.length === rows.length;
+  const selectionDisabled = selection?.disabled || isPlaceholderData || Boolean(error);
+  const colSpan = columns.length + (selection ? 1 : 0);
 
   const emitAction = (action: TableAction, item?: T, value?: number) =>
     onAction?.({ action, item, value });
@@ -126,8 +141,10 @@ export function DataTable<T extends object>({
   const alignClassOf = (align?: string) =>
     align === 'center' ? 'is-center' : align === 'right' ? 'is-right' : undefined;
 
-  function renderCell(column: TableColumn<T>, row: T): React.ReactNode {
+  function renderCell(column: TableColumn<T>, row: T, index: number): React.ReactNode {
     switch (column.type) {
+      case 'index':
+        return rangeStart + index;
       case 'badge':
         return <span className="dt-badge">{String(getCellValue(column, row) ?? '')}</span>;
       case 'image': {
@@ -340,11 +357,17 @@ export function DataTable<T extends object>({
         ))}
       </div>
 
+      {selection && selectedRows.length > 0 && selection.actions(selectedRows, () => setSelectedKeys([]))}
       <div className="dt-card">
         <div className="dt-scroll">
           <table className="dt-table">
             <thead>
               <tr>
+                {selection && <th className="is-center dt-selection-cell">
+                  <input type="checkbox" aria-label="Chọn tất cả trên trang này" checked={allSelected} disabled={selectionDisabled || !rows.length}
+                    ref={(input) => { if (input) input.indeterminate = selectedRows.length > 0 && !allSelected; }}
+                    onChange={(event) => setSelectedKeys(event.target.checked ? rows.map(keyOf) : [])} />
+                </th>}
                 {columns.map((column) => (
                   <th key={String(column.key)} className={alignClassOf(column.align)}>
                     {column.label}
@@ -355,30 +378,37 @@ export function DataTable<T extends object>({
             <tbody>
               {error ? (
                 <tr>
-                  <td colSpan={columns.length} className="dt-empty dt-error">
+                  <td colSpan={colSpan} className="dt-empty dt-error">
                     Không tải được dữ liệu: {formatLoadError(error)}
                   </td>
                 </tr>
               ) : isFetching && rows.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length} className="dt-empty">
+                  <td colSpan={colSpan} className="dt-empty">
                     Đang tải…
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length} className="dt-empty">
+                  <td colSpan={colSpan} className="dt-empty">
                     Không có dữ liệu
                   </td>
                 </tr>
               ) : (
                 rows.map((row, index) => {
-                  const key = (row as Record<string, unknown>)[rowKey] ?? index;
+                  const key = keyOf(row, index);
                   return (
-                    <tr key={String(key)}>
+                    <tr key={key}>
+                      {selection && <td className="is-center dt-selection-cell">
+                        <input type="checkbox" aria-label={selection.label(row)} checked={!isPlaceholderData && selectedKeys.includes(key)} disabled={selectionDisabled}
+                          onChange={(event) => {
+                            const checked = event.target.checked;
+                            setSelectedKeys((current) => checked ? [...current, key] : current.filter((value) => value !== key));
+                          }} />
+                      </td>}
                       {columns.map((column) => (
                         <td key={String(column.key)} className={alignClassOf(column.align)}>
-                          {renderCell(column, row)}
+                          {renderCell(column, row, index)}
                         </td>
                       ))}
                     </tr>

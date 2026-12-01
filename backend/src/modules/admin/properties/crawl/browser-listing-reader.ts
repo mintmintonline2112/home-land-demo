@@ -2,9 +2,9 @@ import { chromium, errors } from 'playwright-core';
 import { parseBrowserListing } from './browser-listing-parser';
 import { browserListingUrl, type BrowserListingSource } from './browser-listing-source';
 import { CrawlFailure, requireHtmlResponse } from './crawl-failure';
-import type { CrawlPage } from './zillow-parser';
+import type { CrawledListing } from './crawled-listing';
 
-export async function readBrowserListing(input: string, source: BrowserListingSource, signal: AbortSignal): Promise<CrawlPage> {
+export async function readBrowserListing(input: string, source: BrowserListingSource, signal: AbortSignal): Promise<CrawledListing | null> {
   const hosts = new Set([source.host]);
   const url = browserListingUrl(input, hosts);
   if (!url) throw new CrawlFailure('BROWSER_SOURCE_URL', 'URL chi tiết không thuộc nguồn trình duyệt đã cấu hình.');
@@ -69,8 +69,7 @@ export async function readBrowserListing(input: string, source: BrowserListingSo
     const scripts = await page.locator('script[type="application/ld+json"]').evaluateAll((elements) =>
       elements.slice(0, 30).map((element) => element.textContent ?? '').filter((value) => value.length <= 500000),
     );
-    const listing = parseBrowserListing(scripts, url, source.imageHosts);
-    return { listings: listing ? [listing] : [], nextUrl: null, total: 1, skipped: listing ? 0 : 1, limitedBySource: false };
+    return parseBrowserListing(scripts, url, source.imageHosts);
   } finally {
     signal.removeEventListener('abort', cancel);
     await browser.close().catch((): void => undefined);

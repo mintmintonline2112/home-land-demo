@@ -5,6 +5,7 @@
  */
 
 import { createCrudService } from '@/app/admin/_lib/crud-service';
+import { adminApi } from '@/app/admin/_lib/admin-api';
 
 export const PROPERTY_QUERY_KEY = ['admin', 'properties'] as const;
 
@@ -78,7 +79,8 @@ export const labelOf = (options: Array<{ label: string; value: string }>, value:
 
 export const formatUsd = (price: number) => `$${Number(price).toLocaleString('en-US')}`;
 
-export const propertyService = createCrudService<Property>('admin/properties', [
-  { sortOrder: 'ASC' },
-  { listedAt: 'DESC' },
-]);
+export const propertyService = {
+  ...createCrudService<Property>('admin/properties', [{ sortOrder: 'ASC' }, { listedAt: 'DESC' }, { id: 'ASC' }]),
+  updateVisibility: (ids: number[], isActive: boolean) =>
+    adminApi.patch<{ updated: number }>('admin/properties/bulk-visibility', { ids, isActive }),
+};

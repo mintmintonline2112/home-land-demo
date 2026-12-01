@@ -15,7 +15,8 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { existsSync } from 'fs';
-import { readdir, stat, unlink, writeFile, mkdir } from 'fs/promises';
+import { readdir, stat, unlink, writeFile, mkdir, rename, rm } from 'fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
 import { extname, join, relative, resolve, sep } from 'path';
 import sharp from 'sharp';
 import {
@@ -67,6 +68,12 @@ const USAGE_SOURCES: Array<{
     label: 'Page section',
     titleColumn: 'section_key',
     columns: ['media_path', 'content', 'metadata', 'translations'],
+  },
+  {
+    table: 'properties',
+    label: 'Nhà đăng bán',
+    titleColumn: 'title',
+    columns: ['images'],
   },
   {
     table: 'site_settings',
@@ -225,11 +232,32 @@ export class LibraryService implements OnModuleInit {
     return { added, removed, updated };
   }
 
+  async importImage(
+    folder: string,
+    sourceUrl: string,
+    download: () => Promise<Buffer>,
+    alt: string,
+    staffId?: string,
+  ): Promise<string> {
+    const name = createHash('sha256').update(sourceUrl).digest('hex');
+    const paths = [...this.imageExtensions].map((ext) => `uploads/${folder}/${name}${ext}`);
+    const stored = await this.mediaRepo.findBy({ path: In(paths), kind: 'image' });
+    for (const row of stored) {
+      const file = await stat(this.resolveUploadPath(row.path)).catch((): null => null);
+      if (file?.isFile() && file.size > 0 && file.size === row.size) return row.path;
+    }
+    const buffer = await download();
+    const image = await this.upload({ originalname: name, buffer, size: buffer.length }, folder, '', {
+      imported: true, alt, staffId,
+    });
+    return image.path;
+  }
+
   async upload(
-    file: Express.Multer.File,
+    file: Pick<Express.Multer.File, 'originalname' | 'size' | 'buffer'>,
     folder: string | undefined,
     baseUrl: string,
-    options: { skipOptimize?: boolean; staffId?: string } = {},
+    options: { skipOptimize?: boolean; staffId?: string; imported?: boolean; alt?: string } = {},
   ): Promise<LibraryImage> {
     if (!file) throw new BadRequestException('File is required');
     if (file.size > MAX_UPLOAD_BYTES) {
@@ -262,32 +290,49 @@ export class LibraryService implements OnModuleInit {
       : await optimizeImage(file.buffer, safeName, MIME_BY_IMAGE_KIND[kind]);
 
     const baseName = safeName.replace(/\.[^.]+$/, '') + optimized.ext;
-    const name = buildUniqueUploadName(baseName, (candidate) =>
+    const name = options.imported ? baseName : buildUniqueUploadName(baseName, (candidate) =>
       existsSync(join(targetDir, candidate)),
     );
     const fullPath = join(targetDir, name);
-    await writeFile(fullPath, optimized.buffer);
+    if (options.imported) {
+      const metadata = await sharp(optimized.buffer).metadata().catch((): null => null);
+      if (!metadata?.width || !metadata.height) throw new BadRequestException('Tệp nguồn không đọc được dưới dạng ảnh.');
+      const temporaryPath = join(targetDir, `${randomUUID()}.tmp`);
+      try {
+        await writeFile(temporaryPath, optimized.buffer, { flag: 'wx' });
+        await rename(temporaryPath, fullPath);
+      } finally {
+        await rm(temporaryPath, { force: true });
+      }
+    } else {
+      await writeFile(fullPath, optimized.buffer);
+    }
 
     const fileStat = await stat(fullPath);
     const path = `uploads/${safeFolder}/${name}`;
     const dimensions = await this.probeDimensions(fullPath);
 
-    const row = await this.mediaRepo.save(
-      this.mediaRepo.create({
-        path,
-        name,
-        folder: safeFolder,
-        kind: 'image',
-        extension: extname(name).replace('.', ''),
-        mimeType: optimized.mime ?? file.mimetype,
-        size: fileStat.size,
-        modifiedAt: fileStat.mtime,
-        uploadedByStaffId: options.staffId ?? null,
-        ...dimensions,
-      }),
-    );
+    const values = this.mediaRepo.create({
+      path,
+      name,
+      folder: safeFolder,
+      kind: 'image',
+      extension: extname(name).replace('.', ''),
+      mimeType: optimized.mime,
+      size: fileStat.size,
+      modifiedAt: fileStat.mtime,
+      uploadedByStaffId: options.staffId ?? null,
+      ...dimensions,
+    });
+    if (options.imported) {
+      const previous = await this.mediaRepo.findOneBy({ path });
+      values.alt = previous?.alt ?? (options.alt?.slice(0, 300) || null);
+      values.uploadedByStaffId = previous?.uploadedByStaffId ?? options.staffId ?? null;
+      await this.mediaRepo.upsert(values, ['path']);
+      return this.toLibraryImage(await this.mediaRepo.findOneByOrFail({ path }), baseUrl);
+    }
 
-    return this.toLibraryImage(row, baseUrl);
+    return this.toLibraryImage(await this.mediaRepo.save(values), baseUrl);
   }
 
   async registerVideo(

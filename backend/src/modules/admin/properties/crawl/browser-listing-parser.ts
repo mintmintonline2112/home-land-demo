@@ -3,7 +3,7 @@ import type { DeepPartial } from 'typeorm';
 import { CALIFORNIA_PLACES } from '../california-places';
 import type { Property, PropertyType } from '../entities/property.entity';
 import { browserListingUrl } from './browser-listing-source';
-import type { CrawledListing } from './zillow-parser';
+import type { CrawledListing } from './crawled-listing';
 
 type JsonObject = Record<string, unknown>;
 

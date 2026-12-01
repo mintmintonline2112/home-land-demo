@@ -1065,6 +1065,10 @@
   background: rgba(49, 49, 45, 0.03);
 }
 .dt-table .is-center { text-align: center; }
+.dt-table .dt-selection-cell { width: 1%; }
+.dt-selection-cell input { vertical-align: middle; cursor: pointer; }
+.dt-selection-cell input:disabled { cursor: default; }
+.dt-bulk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
 .dt-table .is-right { text-align: right; }
 .dt-empty {
   padding: 64px 16px;

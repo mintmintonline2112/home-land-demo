@@ -58,7 +58,7 @@ describe('browser listing', () => {
       process.env = { ...saved, PROPERTY_CRAWL_BROWSER_HOST: 'listings.example.com', PROPERTY_CRAWL_CHROME_PATH: process.execPath };
       expect(getBrowserListingConfiguration()).toMatchObject({ source: null, issue: expect.stringContaining('địa chỉ minh họa') });
       process.env.PROPERTY_CRAWL_BROWSER_HOST = 'www.zillow.com';
-      expect(getBrowserListingConfiguration()).toMatchObject({ source: null, issue: expect.stringContaining('Trang tìm kiếm Zillow') });
+      expect(getBrowserListingConfiguration()).toMatchObject({ source: null, issue: expect.stringContaining('Đọc tin đang mở') });
       process.env.PROPERTY_CRAWL_BROWSER_HOST = 'listings.partner.test';
       expect(getBrowserListingConfiguration().source?.host).toBe('listings.partner.test');
       process.env.PROPERTY_CRAWL_CHROME_PATH = 'missing-chrome';

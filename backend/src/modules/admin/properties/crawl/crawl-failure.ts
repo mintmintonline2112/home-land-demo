@@ -1,8 +1,7 @@
 /**
  * Phân loại lỗi nguồn / mạng và tính thời gian thử lại có giới hạn cho worker crawl.
- * Dùng bởi: zillow-download.ts, property-crawl.service.ts và kiểm thử; không tự thử lại trang xác minh.
+ * Dùng bởi trình đọc Playwright và worker; không tự thử lại trang xác minh.
  */
-import axios from 'axios';
 
 export class CrawlFailure extends Error {
   constructor(
@@ -43,7 +42,6 @@ export function requireHtmlResponse(status: number, contentType: unknown, retryH
 
 export function classifyCrawlFailure(error: unknown): CrawlFailure {
   if (error instanceof CrawlFailure) return error;
-  if (axios.isCancel(error)) return new CrawlFailure('CANCELLED', 'Yêu cầu đã được hủy.');
   const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
   if (['ECONNABORTED', 'ETIMEDOUT', 'ECONNRESET', 'EAI_AGAIN', 'ENOTFOUND', 'ECONNREFUSED', 'ERR_NETWORK', 'ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT'].includes(code)) {
     return new CrawlFailure(code, 'Kết nối tạm thời bị gián đoạn; sẽ thử lại từ cùng mốc.', true);

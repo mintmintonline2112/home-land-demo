@@ -8,7 +8,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAdminAuthGuard } from 'src/common/guards/jwt-auth/jwt-auth-admin.guard';
 import { PermissionGuard } from 'src/common/guards/admin/permission.guard';
 import { PropertyCrawlService } from './property-crawl.service';
-import { ImportCrawledPropertiesDto, ResumePropertyCrawlDto, StartPropertyCrawlDto } from './dto/crawl-request.dto';
+import { CaptureOpenTabDto, ImportCrawledPropertiesDto, ResumePropertyCrawlDto, StartPropertyCrawlDto } from './dto/crawl-request.dto';
 
 @ApiTags('Admin - Property Crawl')
 @ApiBearerAuth()
@@ -31,14 +31,14 @@ export class PropertyCrawlController {
 
   @Post('open-tab')
   @SetMetadata('permissions', ['PROPERTY_LIST', 'PROPERTY_CREATE'])
-  captureOpenTab(@Req() request: Request) {
+  captureOpenTab(@Req() request: Request, @Body() input: CaptureOpenTabDto) {
     const local = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i;
     if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress ?? '') ||
       !local.test(request.headers.host ?? '') || request.headers['x-forwarded-for'] ||
       (request.headers.origin && !/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(request.headers.origin))) {
       throw new ForbiddenException('Tính năng đọc tab chỉ dùng qua CMS local.');
     }
-    return this.crawl.captureOpenTab();
+    return this.crawl.captureOpenTab(input?.expectedSourceKey);
   }
 
   @Get(':id/selection')
@@ -64,7 +64,7 @@ export class PropertyCrawlController {
 
   @Post(':id/import')
   @SetMetadata('permissions', ['PROPERTY_CREATE', 'PROPERTY_UPDATE'])
-  import(@Param('id', ParseIntPipe) id: number, @Body() input: ImportCrawledPropertiesDto) {
-    return this.crawl.importItems(id, input);
+  import(@Param('id', ParseIntPipe) id: number, @Body() input: ImportCrawledPropertiesDto, @Req() request: Request) {
+    return this.crawl.importItems(id, input, (request.user as { id?: string } | undefined)?.id);
   }
 }

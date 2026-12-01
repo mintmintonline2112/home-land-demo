@@ -10,7 +10,7 @@ export type BrowserListingSource = {
 function publicHost(value: string | undefined): string | undefined {
   const host = value?.trim().toLowerCase();
   if (!host || !/^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/.test(host)) return undefined;
-  if (/\.(?:local|localhost|internal)$/.test(host) || /(?:^|\.)(?:zillow\.com|zillowstatic\.com)$/.test(host)) return undefined;
+  if (/\.(?:local|localhost|internal)$/.test(host) || /(?:^|\.)(?:zillow\.com|zillowstatic\.com|redfin\.com|cdn-redfin\.com)$/.test(host)) return undefined;
   return host;
 }
 
@@ -25,7 +25,10 @@ export function getBrowserListingConfiguration(): { source: BrowserListingSource
   const executablePath = process.env.PROPERTY_CRAWL_CHROME_PATH?.trim();
   if (!value) return { source: null, issue: 'Thiếu PROPERTY_CRAWL_BROWSER_HOST. Điền hostname của nguồn listing được cấp quyền.' };
   if (/(?:^|\.)(?:zillow\.com|zillowstatic\.com)$/i.test(value)) {
-    return { source: null, issue: 'Với link tìm kiếm Zillow, hãy chọn chế độ Trang tìm kiếm Zillow.' };
+    return { source: null, issue: 'Với Zillow, hãy mở trang chi tiết trong Chrome Hani và chọn Đọc tin đang mở.' };
+  }
+  if (/(?:^|\.)(?:redfin\.com|cdn-redfin\.com)$/i.test(value)) {
+    return { source: null, issue: 'Với Redfin, hãy mở trang chi tiết trong Chrome Hani và chọn Đọc tin đang mở.' };
   }
   if (!host) return { source: null, issue: 'PROPERTY_CRAWL_BROWSER_HOST phải là hostname, bỏ phần https://, cổng và đường dẫn.' };
   if (/(?:^|\.)example\.(?:com|net|org)$/.test(host)) {

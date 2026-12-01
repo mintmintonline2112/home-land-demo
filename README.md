@@ -25,9 +25,9 @@ home-land-demo/
 
 ## Trang & dữ liệu
 
-Tính năng **Admin → Thu thập nhà** hỗ trợ crawl trực tiếp trang tìm kiếm Zillow, xem trước và nhập listing California.
+Tính năng **Admin → Thu thập nhà** hỗ trợ đọc tin Zillow hoặc Redfin đang mở trong Chrome Hani và thu thập URL chi tiết từ nguồn đối tác bằng Playwright.
 Xem [hướng dẫn, phạm vi dữ liệu và giới hạn](backend/src/modules/admin/properties/crawl/README.md).
-Chạy migration mới trước khi khởi động API; Redfin và Luxury Portfolio chưa được hỗ trợ.
+Chạy migration mới trước khi khởi động API.
 
 | Trang | Nguồn nội dung |
 |---|---|

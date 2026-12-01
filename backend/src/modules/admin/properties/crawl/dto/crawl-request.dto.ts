@@ -2,13 +2,12 @@
  * Kiểm tra giới hạn công việc crawl và danh sách bản xem trước được admin chọn nhập.
  * Dùng bởi: property-crawl.controller.ts; giới hạn áp dụng cả giao diện lẫn gọi API trực tiếp.
  */
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import type { CrawlRunMode } from '../property-crawl-run.entity';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 
 export class StartPropertyCrawlDto {
   @IsOptional()
-  @IsIn(['zillow', 'browser'])
-  mode?: Exclude<CrawlRunMode, 'open-tab'>;
+  @IsIn(['browser'])
+  mode?: 'browser';
 
   @IsArray()
   @ArrayMinSize(1)
@@ -17,12 +16,6 @@ export class StartPropertyCrawlDto {
   @IsString({ each: true })
   @MaxLength(2048, { each: true })
   urls: string[];
-
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(1000)
-  startPage?: number;
 
   @IsInt()
   @Min(1)
@@ -59,4 +52,14 @@ export class ImportCrawledPropertiesDto {
   @IsOptional()
   @IsBoolean()
   publish: boolean = false;
+
+  @IsOptional()
+  @IsBoolean()
+  includeSourceImages?: boolean;
+}
+
+export class CaptureOpenTabDto {
+  @IsOptional()
+  @Matches(/^(?:redfin:)?\d{1,20}$/)
+  expectedSourceKey?: string;
 }

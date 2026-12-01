@@ -1,5 +1,5 @@
 /**
- * Kiểm tra màn hình crawl bằng Chrome/Edge headless qua CDP: preset county, chọn tin và bố cục desktop/mobile.
+ * Kiểm tra màn hình crawl bằng Chrome/Edge headless qua CDP: chọn tin và bố cục desktop/mobile.
  * Dùng bởi: node scripts/check-property-crawl-ui.mjs; cần frontend/API local đang chạy và tài khoản seed hoặc CRAWL_CHECK_EMAIL/PASSWORD.
  * Lưu ý: mặc định chỉ đọc; CRAWL_CHECK_SELECTION=1 dùng API mô phỏng để thử chọn tối đa 50 dòng trên từng trang, không ghi dữ liệu thật.
  */
@@ -158,12 +158,9 @@ try {
   assert.ok([200, 201].includes(loginStatus), 'Đăng nhập bằng tài khoản kiểm thử');
   if (process.env.CRAWL_CHECK_SELECTION === '1') await command('Page.addScriptToEvaluateOnNewDocument', { source: `(${installSelectionFixtures.toString()})()` });
   await command('Page.navigate', { url: `${base}/admin/property-crawl` });
-  await waitFor(() => evaluate('Boolean(document.querySelector("textarea"))'), 'màn hình crawl');
+  await waitFor(() => evaluate('Boolean(document.querySelector("select option[value=open-tab]"))'), 'màn hình thu thập');
   await waitFor(() => evaluate('Boolean(document.querySelector("tbody input[type=checkbox]"))'), 'listing xem trước');
-  assert.equal(await evaluate(`Array.from(document.querySelectorAll('label')).find(label => label.textContent.includes('Trang bắt đầu trên Zillow')).querySelector('input').value`), '1');
-  assert.equal(await evaluate(`Boolean(document.querySelector('[aria-label="Mốc tiếp tục crawl"]'))`), true);
-  await evaluate(`Array.from(document.querySelectorAll('button')).find(button => button.textContent.includes('Điền URL 58')).click()`);
-  assert.equal(await evaluate('document.querySelector("textarea").value.split("\\n").length'), 58);
+  assert.deepEqual(await evaluate(`Array.from(document.querySelector('select:has(option[value=open-tab])').options, option => option.value).sort()`), ['browser', 'open-tab']);
   const canSelect = await evaluate('Boolean(document.querySelector("tbody input[type=checkbox]:not(:disabled)"))');
   if (canSelect) {
     await evaluate('document.querySelector("tbody input[type=checkbox]:not(:disabled)").click()');
@@ -173,7 +170,7 @@ try {
   }
   assert.equal(await evaluate(`Boolean(document.querySelector('[aria-label="Thống kê worker"]'))`), true);
   assert.equal(await evaluate('document.querySelector("input[type=checkbox]").checked'), false, 'Mặc định không xuất bản');
-  assert.equal(await evaluate(`Array.from(document.querySelectorAll('tbody a')).some(link => link.href.startsWith('https://www.zillow.com/'))`), true);
+  assert.equal(await evaluate(`Array.from(document.querySelectorAll('tbody a')).some(link => link.protocol === 'https:')`), true);
   if (process.env.CRAWL_CHECK_SELECTION === '1') await checkPageSelection();
   for (const width of [1440, 390]) {
     await command('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width === 390 });
@@ -188,7 +185,7 @@ try {
   const selectionResult = process.env.CRAWL_CHECK_SELECTION === '1'
     ? 'API mô phỏng: chọn riêng 45/50/25 nhà trên từng trang, đổi trang bỏ chọn, chỉ nhập 50 dòng đang hiển thị, giữ lựa chọn sau lỗi'
     : `listing thật, ${canSelect ? 'chọn tin' : 'khóa tin đã nhập'}`;
-  console.log(`PASS: đăng nhập, preset 58 county, thống kê worker, ${selectionResult}, mặc định không xuất bản, desktop/mobile. Ảnh: ${artifacts}`);
+  console.log(`PASS: đăng nhập, hai chế độ Playwright, thống kê worker, ${selectionResult}, mặc định không xuất bản, desktop/mobile. Ảnh: ${artifacts}`);
 } finally {
   socket?.close();
   child.kill();
