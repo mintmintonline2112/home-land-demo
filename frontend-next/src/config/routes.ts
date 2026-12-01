@@ -22,6 +22,7 @@ export const adminRoutes = {
   menus: adminCrudRoutes('menus'),
   library: adminPath('library'),
   properties: adminCrudRoutes('properties'),
+  propertyQuickCreate: adminPath('properties/quick-create'),
   propertyCrawl: adminPath('property-crawl'),
 
   contacts: adminPath('contacts'),

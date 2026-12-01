@@ -1,12 +1,15 @@
 'use client';
 
 /**
- * Bảng danh sách nhà đăng bán: ảnh bìa, tên, khu vực, giá, nổi bật, ẩn / hiện, thứ tự; lọc theo loại, vùng, nổi bật, hiện; sửa, xoá.
+ * Bảng danh sách nhà đăng bán: ảnh bìa, tên, khu vực, giá, nổi bật, ẩn / hiện, thứ tự; lọc theo loại, vùng, nổi bật, hiện; sửa, xoá;
+ * nút "Nhập nhanh" mở form nhập nhanh (quick-create).
  * Dùng bởi: properties/page.tsx.
  * Lưu ý: bộ lọc boolean gửi 1 / 0 vì cột tinyint của MySQL không so được với chuỗi "true" / "false".
  */
 
 import { useMemo } from 'react';
+import Link from 'next/link';
+import { Zap } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { DataTable } from '@/app/admin/_components/data-table/DataTable';
@@ -121,6 +124,11 @@ export function PropertyList() {
       columns={columns}
       fetcher={(params) => propertyService.paginate(params)}
       addLabel="Đăng nhà mới"
+      headerActions={
+        <Link href={adminRoutes.propertyQuickCreate} className="adm-btn">
+          <Zap size={16} /> Nhập nhanh
+        </Link>
+      }
       searchPlaceholder="Tìm theo tên nhà, thành phố, mã tin…"
       filters={filters}
       enabledActions={['toggle', 'edit', 'delete']}
