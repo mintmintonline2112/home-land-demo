@@ -25,7 +25,8 @@ import {
   type PropertyImage,
   propertyService,
 } from '@/app/admin/(protected)/properties/_lib/property.service';
-import { parseFullAddress, parseSpecsText, regionOfCity } from '@/app/admin/(protected)/properties/_lib/quick-listing';
+import { regionOfCity } from '@/app/admin/(protected)/properties/_lib/property-cities';
+import { parseFullAddress, parseSpecsText } from '@/app/admin/(protected)/properties/_lib/quick-listing';
 import { adminRoutes } from '@/config/routes';
 
 type QuickValues = {

@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { Page } from 'playwright-core';
-import { CALIFORNIA_PLACES } from '../california-places';
+import { findRegionOfCity } from '../property-regions';
 import type { PropertyType } from '../entities/property.entity';
 import type { CrawledListing } from './crawled-listing';
 
@@ -40,7 +40,7 @@ export function parseRedfinOpenTab(sourceUrl: string, snapshot: RedfinSnapshot):
   const title = `${street}, ${city}`.slice(0, 255);
   const data: CrawledListing['data'] = {
     title, address: street.slice(0, 255), city: city.slice(0, 120), state: 'CA', zip, price, type, status,
-    region: CALIFORNIA_PLACES[city]?.region ?? 'california', source: 'redfin', sourceKey, sourceUrl,
+    region: findRegionOfCity(city) ?? 'california', source: 'redfin', sourceKey, sourceUrl,
   };
   const listingId = /\bMLS\s*#\s*([\w-]+)/i.exec(snapshot.pageTitle + '\n' + snapshot.facts)?.[1];
   if (listingId) data.listingId = listingId.slice(0, 40);

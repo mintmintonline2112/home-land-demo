@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { DeepPartial } from 'typeorm';
-import { CALIFORNIA_PLACES } from '../california-places';
+import { findRegionOfCity } from '../property-regions';
 import type { Property, PropertyType } from '../entities/property.entity';
 import { browserListingUrl } from './browser-listing-source';
 import type { CrawledListing } from './crawled-listing';
@@ -76,7 +76,7 @@ export function parseBrowserListing(scripts: string[], sourceUrl: string, imageH
   const title = (textOf(listing.name) || `${street}, ${city}`).slice(0, 255);
   const data: DeepPartial<Property> = {
     title, address: street.slice(0, 255), city: city.slice(0, 120), state: 'CA',
-    type, price, region: CALIFORNIA_PLACES[city]?.region ?? 'california',
+    type, price, region: findRegionOfCity(city) ?? 'california',
     status: termOf(offer.availability) === 'PreOrder' ? 'Coming Soon' : 'For Sale',
     source: 'browser', sourceKey, sourceUrl,
   };

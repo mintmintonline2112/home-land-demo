@@ -5,7 +5,8 @@
  * Dùng bởi: properties/create/page.tsx, properties/edit/[id]/page.tsx.
  * Lưu ý: ô chữ tuỳ chọn bị xoá trắng thì gửi null để backend xoá giá trị cũ (NULLABLE_KEYS); ô số để trống thì gửi 0 (năm xây trống = null).
  * Tiện ích nhập dạng thẻ, lưu thành mảng chuỗi; mô tả là văn bản thường, mỗi đoạn cách nhau một dòng trống. Toạ độ để trống thì backend
- * tự lấy từ địa chỉ khi lưu (ghim nhà trên bản đồ website).
+ * tự lấy từ địa chỉ khi lưu (ghim nhà trên bản đồ website). Thành phố chọn từ danh sách (_lib/property-cities.ts); Vùng chỉ hiển thị,
+ * luôn suy từ Thành phố (deriveRegionFromCity) và gửi lên theo Thành phố. Thành phố cũ ngoài danh sách vẫn hiện để admin chọn lại.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -25,6 +26,7 @@ import {
   PROPERTY_TYPE_OPTIONS,
   propertyService,
 } from '@/app/admin/(protected)/properties/_lib/property.service';
+import { buildCityOptions, regionOfCity } from '@/app/admin/(protected)/properties/_lib/property-cities';
 import { adminRoutes } from '@/config/routes';
 
 interface FormValues {
@@ -135,6 +137,10 @@ const toCoordinate = (value: string, limit: number) => {
   return value.trim() && Number.isFinite(parsed) && Math.abs(parsed) <= limit ? parsed : null;
 };
 
+function deriveRegionFromCity(values: FormValues): Partial<FormValues> {
+  return { region: regionOfCity(values.city ?? '') };
+}
+
 export function PropertyForm({ id }: { id?: number }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -157,7 +163,7 @@ export function PropertyForm({ id }: { id?: number }) {
       status: data.status ?? 'For Sale',
       type: data.type ?? 'house',
       typeLabel: data.typeLabel ?? '',
-      region: data.region ?? 'orange-county',
+      region: regionOfCity(data.city ?? ''),
       price: data.price ?? '',
       listedAt: toDateInputValue(data.listedAt),
       isFeatured: Boolean(data.isFeatured),
@@ -207,9 +213,9 @@ export function PropertyForm({ id }: { id?: number }) {
         key: 'region',
         label: 'Vùng',
         type: 'select',
-        required: true,
+        disabled: true,
         options: PROPERTY_REGION_OPTIONS,
-        hint: 'Dùng cho tab Orange County / Bay Area ở mục Featured Homes',
+        hint: 'Tự theo Thành phố (chọn ở mục Địa chỉ). Dùng cho tab Orange County / Bay Area ở mục Featured Homes',
       },
       { key: 'listedAt', label: 'Ngày đăng', type: 'date', hint: 'Sắp xếp "Newest First" theo ngày này' },
       { key: 'isFeatured', label: 'Nổi bật', type: 'checkbox', hint: 'Hiện ở mục Featured Homes trang chủ' },
@@ -225,7 +231,16 @@ export function PropertyForm({ id }: { id?: number }) {
 
       { key: 'address', label: 'Địa chỉ (số nhà, đường)', type: 'text', group: 'location', placeholder: 'VD: 12 Sendero' },
       { key: 'neighborhood', label: 'Khu phố', type: 'text', group: 'location', placeholder: 'VD: Turtle Rock (không bắt buộc)' },
-      { key: 'city', label: 'Thành phố', type: 'text', required: true, group: 'location', placeholder: 'VD: Irvine' },
+      {
+        key: 'city',
+        label: 'Thành phố',
+        type: 'select',
+        required: true,
+        group: 'location',
+        placeholder: 'Chọn thành phố…',
+        options: buildCityOptions(initialValues.city),
+        hint: 'Khu phố / khu nhỏ (Corona del Mar, Turtle Rock…) ghi ở ô Khu phố',
+      },
       { key: 'state', label: 'Bang', type: 'text', group: 'location', placeholder: 'CA' },
       { key: 'zip', label: 'ZIP', type: 'text', group: 'location', placeholder: 'VD: 92603' },
       {
@@ -253,7 +268,7 @@ export function PropertyForm({ id }: { id?: number }) {
       { key: 'metaTitle', label: 'Meta Title', type: 'text', group: 'seo', placeholder: 'Trống thì dùng "Tên nhà, Thành phố"' },
       { key: 'metaDescription', label: 'Meta Description', type: 'textarea', group: 'seo' },
     ],
-    [],
+    [initialValues.city],
   );
 
   async function handleSubmit(values: FormValues) {
@@ -276,7 +291,7 @@ export function PropertyForm({ id }: { id?: number }) {
           status: values.status,
           type: values.type,
           typeLabel: toNullableText(values.typeLabel),
-          region: values.region,
+          region: regionOfCity(values.city),
           price: toWholeNumber(values.price),
           listedAt: values.listedAt || null,
           isFeatured: Boolean(values.isFeatured),
@@ -335,6 +350,7 @@ export function PropertyForm({ id }: { id?: number }) {
       isLoading={isSubmitting}
       submitLabel={isEdit ? 'Cập nhật' : 'Đăng nhà'}
       onSubmit={handleSubmit}
+      derive={deriveRegionFromCity}
       onCancel={() => router.push(adminRoutes.properties.list)}
     />
   );

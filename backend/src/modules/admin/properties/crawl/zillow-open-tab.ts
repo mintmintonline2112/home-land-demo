@@ -1,6 +1,6 @@
 import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { chromium, type Page } from 'playwright-core';
-import { CALIFORNIA_PLACES } from '../california-places';
+import { findRegionOfCity } from '../property-regions';
 import type { PropertyType } from '../entities/property.entity';
 import type { Coordinates } from '../property-geocoder.service';
 import type { CrawledListing } from './crawled-listing';
@@ -51,7 +51,7 @@ export function parseOpenTabListing(url: string, heading: string, summary: strin
   const [, street, city, zip] = address;
   const data: CrawledListing['data'] = {
     title: `${street}, ${city}`.slice(0, 255), address: street.slice(0, 255), city: city.slice(0, 120), state: 'CA', zip,
-    price, type, region: CALIFORNIA_PLACES[city]?.region ?? 'california', status,
+    price, type, region: findRegionOfCity(city) ?? 'california', status,
     source: 'zillow', sourceKey, sourceUrl: url,
     ...coordinates,
   };

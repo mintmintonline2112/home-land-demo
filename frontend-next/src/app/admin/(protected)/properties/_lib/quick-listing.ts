@@ -1,9 +1,15 @@
 /**
- * Tách địa chỉ một dòng ("12 Sendero, Irvine, CA 92603") thành đường / thành phố / ZIP, đoán vùng theo thành phố và đọc thông số
+ * Tách địa chỉ một dòng ("12 Sendero, Irvine, CA 92603") thành đường / thành phố / ZIP và đọc thông số
  * (giá, phòng ngủ, phòng tắm, sqft, năm xây, loại nhà) từ đoạn chữ dán vào form nhập nhanh.
  * Dùng bởi: properties/_components/PropertyQuickForm.tsx.
- * Lưu ý: thành phố ngoài ORANGE_COUNTY_CITIES / BAY_AREA_CITIES được gán vùng "california"; admin vẫn chọn lại được trên form.
+ * Lưu ý: danh sách thành phố để nhận ra tên thành phố lấy từ _lib/property-cities.ts.
  */
+
+import {
+  BAY_AREA_CITIES,
+  ORANGE_COUNTY_CITIES,
+  OTHER_CALIFORNIA_CITIES,
+} from '@/app/admin/(protected)/properties/_lib/property-cities';
 
 export type ParsedAddress = { street: string; city: string; zip: string };
 
@@ -17,33 +23,10 @@ export type ParsedSpecs = {
   addressLine?: string;
 };
 
-const ORANGE_COUNTY_CITIES = [
-  'Irvine', 'Costa Mesa', 'Tustin', 'North Tustin', 'Fountain Valley', 'Newport Beach', 'Newport Coast', 'Corona del Mar',
-  'Huntington Beach', 'Anaheim', 'Anaheim Hills', 'Orange', 'Villa Park', 'Garden Grove', 'Westminster', 'Santa Ana',
-  'Laguna Beach', 'Laguna Niguel', 'Laguna Hills', 'Laguna Woods', 'Mission Viejo', 'Lake Forest', 'Yorba Linda', 'Fullerton',
-  'Buena Park', 'Cypress', 'Seal Beach', 'San Clemente', 'Dana Point', 'Aliso Viejo', 'Ladera Ranch', 'Rancho Santa Margarita',
-  'Brea', 'Placentia', 'La Habra', 'Los Alamitos', 'Stanton', 'San Juan Capistrano', 'La Palma', 'Midway City', 'Foothill Ranch',
-];
-
-const BAY_AREA_CITIES = [
-  'San Francisco', 'San Jose', 'Oakland', 'Berkeley', 'Fremont', 'Palo Alto', 'Mountain View', 'Sunnyvale', 'Cupertino',
-  'Santa Clara', 'Milpitas', 'Hayward', 'San Mateo', 'Redwood City', 'Menlo Park', 'Los Gatos', 'Saratoga', 'Campbell',
-  'Daly City', 'Walnut Creek', 'Pleasanton', 'Dublin', 'San Ramon', 'Alameda', 'Burlingame', 'Foster City', 'Los Altos',
-  'Union City', 'Newark', 'Danville', 'South San Francisco', 'San Leandro', 'Albany', 'Emeryville',
-];
-
-const KNOWN_CITIES = [...ORANGE_COUNTY_CITIES, ...BAY_AREA_CITIES, 'San Diego', 'Los Angeles']
+const KNOWN_CITIES = [...ORANGE_COUNTY_CITIES, ...BAY_AREA_CITIES, ...OTHER_CALIFORNIA_CITIES]
   .sort((first, second) => second.length - first.length);
 
-const sameCity = (first: string, second: string) => first.trim().toLowerCase() === second.trim().toLowerCase();
-
 const toNumber = (text: string) => Number(text.replace(/,/g, ''));
-
-export function regionOfCity(city: string): 'orange-county' | 'bay-area' | 'california' {
-  if (ORANGE_COUNTY_CITIES.some((name) => sameCity(name, city))) return 'orange-county';
-  if (BAY_AREA_CITIES.some((name) => sameCity(name, city))) return 'bay-area';
-  return 'california';
-}
 
 function toTitleCase(text: string): string {
   return text.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());

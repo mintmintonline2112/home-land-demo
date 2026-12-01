@@ -6,6 +6,7 @@
  * vượt thì `truncated = true` để website xin lại theo khung bản đồ đang xem. Sửa địa chỉ mà không gửi toạ độ thì toạ độ được tính lại;
  * geocoding không tìm thấy địa chỉ thì các tin ngoài Zillow có thể dùng tâm thành phố. Nhà thiếu toạ độ
  * (vd nhập từ crawl) được bổ sung qua fillMissingCoordinates, chạy nền mỗi lần API khởi động; nhà không có toạ độ thì không hiện ghim.
+ * Thành phố thuộc Orange County / Bay Area (property-regions.ts) thì Vùng tự đặt theo thành phố khi lưu, bỏ qua Vùng gửi lên.
  */
 import { Injectable, Logger, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -16,6 +17,7 @@ import { CACHE_NS } from 'src/common/cache/cache-keys';
 import { generateUniqueSlug } from 'src/common/helpers/slug.helper';
 import { Property } from './entities/property.entity';
 import { cityCenterOf } from './california-places';
+import { findRegionOfCity } from './property-regions';
 import { PropertyGeocoderService, type GeocodableAddress } from './property-geocoder.service';
 import type { PropertySearch, PropertySort } from './property-search';
 
@@ -42,6 +44,11 @@ const SORT_ORDER: Record<PropertySort, Array<[string, 'ASC' | 'DESC']>> = {
   manual: [['property.sortOrder', 'ASC'], ['property.listedAt', 'DESC'], ['property.id', 'DESC']],
 };
 
+const withRegionOfCity = (data: DeepPartial<Property>): DeepPartial<Property> => {
+  const region = findRegionOfCity(data.city);
+  return region ? { ...data, region } : data;
+};
+
 const hasCoordinates = (data: DeepPartial<Property>) =>
   typeof data.latitude === 'number' && typeof data.longitude === 'number';
 
@@ -61,7 +68,7 @@ export class PropertiesService extends BaseService<Property, number> implements 
   override async create(data: DeepPartial<Property>): Promise<Property> {
     const slug = await generateUniqueSlug(this.propertyRepo, data.slug || data.title);
     const coordinates = hasCoordinates(data) ? null : await this.locate(data);
-    return super.create({ ...data, ...(coordinates ?? {}), slug });
+    return super.create({ ...withRegionOfCity(data), ...(coordinates ?? {}), slug });
   }
 
   override async update(
@@ -88,7 +95,7 @@ export class PropertiesService extends BaseService<Property, number> implements 
         data = { ...data, ...(coordinates ?? (isLocationChanged ? { latitude: null, longitude: null } : {})) };
       }
     }
-    return super.update(id, data, manager);
+    return super.update(id, withRegionOfCity(data), manager);
   }
 
   async updateVisibility(ids: number[], isActive: boolean): Promise<{ updated: number }> {
