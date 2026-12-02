@@ -52,7 +52,10 @@ export interface LibraryQuery {
   search?: string;
   folder?: string;
   type?: LibraryKind | 'all';
+  sort?: LibrarySort;
 }
+
+export type LibrarySort = 'newest' | 'oldest' | 'name-asc' | 'name-desc' | 'size-desc' | 'size-asc';
 
 const ENDPOINT = 'admin/library';
 

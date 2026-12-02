@@ -3,6 +3,7 @@
  * Dùng bởi: library.controller.ts (API /admin/library).
  * Lưu ý: ổ đĩa là nguồn sự thật; sync() chạy lúc khởi động (lỗi không chặn app) và khi admin bấm "Quét lại" sau khi thêm / xoá file bằng FTP; file bị ghi đè thì giữ nguyên alt.
  * Lưu ý: nhận dạng ảnh theo magic bytes, không tin mimetype (chặn XSS lưu trữ qua .svg / .html giả ảnh); sharp.cache(false) để xoá file ngay sau khi đọc không bị EBUSY trên Windows.
+ * Danh sách sắp xếp theo `sort` (LIBRARY_SORT_ORDER: mới / cũ nhất, tên, dung lượng); giá trị lạ thì về mới nhất.
  * Lưu ý: resolveUploadPath so kèm dấu phân cách để thư mục anh em (uploads-backup) không lọt; findUsages dò bằng LIKE, bảng / cột lỗi thì bỏ qua để không chặn việc xoá.
  */
 import {
@@ -83,6 +84,15 @@ const USAGE_SOURCES: Array<{
   },
 ];
 
+const LIBRARY_SORT_ORDER: Record<string, [string, 'ASC' | 'DESC']> = {
+  newest: ['m.modifiedAt', 'DESC'],
+  oldest: ['m.modifiedAt', 'ASC'],
+  'name-asc': ['m.name', 'ASC'],
+  'name-desc': ['m.name', 'DESC'],
+  'size-desc': ['m.size', 'DESC'],
+  'size-asc': ['m.size', 'ASC'],
+};
+
 @Injectable()
 export class LibraryService implements OnModuleInit {
   private readonly logger = new Logger(LibraryService.name);
@@ -125,6 +135,7 @@ export class LibraryService implements OnModuleInit {
       search?: string;
       folder?: string;
       type?: MediaKind | 'all' | string;
+      sort?: string;
     } = {},
   ): Promise<{
     data: LibraryImage[];
@@ -150,9 +161,10 @@ export class LibraryService implements OnModuleInit {
       });
     }
 
+    const [sortColumn, sortDirection] = LIBRARY_SORT_ORDER[query.sort ?? ''] ?? LIBRARY_SORT_ORDER.newest;
     const [rows, total] = await listQuery
-      .orderBy('m.modifiedAt', 'DESC')
-      .addOrderBy('m.id', 'DESC')
+      .orderBy(sortColumn, sortDirection)
+      .addOrderBy('m.id', sortDirection)
       .skip((page - 1) * limit)
       .take(limit)
       .getManyAndCount();
@@ -238,6 +250,7 @@ export class LibraryService implements OnModuleInit {
     download: () => Promise<Buffer>,
     alt: string,
     staffId?: string,
+    skipOptimize = false,
   ): Promise<string> {
     const name = createHash('sha256').update(sourceUrl).digest('hex');
     const paths = [...this.imageExtensions].map((ext) => `uploads/${folder}/${name}${ext}`);
@@ -248,7 +261,7 @@ export class LibraryService implements OnModuleInit {
     }
     const buffer = await download();
     const image = await this.upload({ originalname: name, buffer, size: buffer.length }, folder, '', {
-      imported: true, alt, staffId,
+      imported: true, alt, staffId, skipOptimize,
     });
     return image.path;
   }

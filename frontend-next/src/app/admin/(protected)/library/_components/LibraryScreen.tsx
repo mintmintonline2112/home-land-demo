@@ -4,6 +4,8 @@
  * Thư viện media: ảnh (uploads/library…) và video (uploads/videos) chung một chỗ; lọc theo loại / thư mục, xem chi tiết,
  * sửa alt, copy URL, xoá, quét lại thư mục uploads/ khi có file thêm / xoá bằng FTP.
  * Dùng bởi: library/page.tsx.
+ * Ngoài thanh phân trang dưới lưới còn có nút Trang trước / Trang sau trên thanh lọc để khỏi cuộn xuống; đổi trang thì cuộn về đầu lưới.
+ * Sắp xếp theo mới / cũ nhất, tên, dung lượng (backend LIBRARY_SORT_ORDER).
  * Lưu ý: ảnh qua hộp thoại nén rồi mới upload; video upload thẳng (tới 200MB, có % tiến trình). Trước khi xoá luôn hỏi
  * backend file đang được dùng ở đâu để cảnh báo (tra lỗi thì vẫn cho xoá, chỉ mất phần cảnh báo).
  */
@@ -12,6 +14,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
+  ChevronLeft,
+  ChevronRight,
   Copy,
   ExternalLink,
   Film,
@@ -26,6 +30,7 @@ import {
   LIBRARY_QUERY_KEY,
   type LibraryImage,
   type LibraryKind,
+  type LibrarySort,
   type MediaUsage,
 } from '@/app/admin/_lib/library.service';
 import { getErrorMessage } from '@/app/admin/_lib/api-error';
@@ -34,6 +39,15 @@ import { confirmAction } from '@/app/admin/_lib/confirm';
 import { useImageCompressConfirm } from '@/app/admin/_components/image-compress-dialog/useImageCompressConfirm';
 
 const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
+
+const SORT_OPTIONS: Array<{ value: LibrarySort; label: string }> = [
+  { value: 'newest', label: 'Mới nhất' },
+  { value: 'oldest', label: 'Cũ nhất' },
+  { value: 'name-asc', label: 'Tên A → Z' },
+  { value: 'name-desc', label: 'Tên Z → A' },
+  { value: 'size-desc', label: 'Dung lượng lớn nhất' },
+  { value: 'size-asc', label: 'Dung lượng nhỏ nhất' },
+];
 
 function formatBytes(bytes: number): string {
   if (!bytes) return '0 B';
@@ -57,6 +71,7 @@ export function LibraryScreen() {
   const [search, setSearch] = useState('');
   const [folder, setFolder] = useState('all');
   const [type, setType] = useState<LibraryKind | 'all'>('all');
+  const [sort, setSort] = useState<LibrarySort>('newest');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(24);
   const [isUploading, setIsUploading] = useState(false);
@@ -66,6 +81,7 @@ export function LibraryScreen() {
   const [isSyncing, setIsSyncing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const gridTopRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const debounceTimer = setTimeout(() => setSearch(searchInput.trim()), 300);
@@ -74,11 +90,11 @@ export function LibraryScreen() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, folder, type, limit]);
+  }, [search, folder, type, sort, limit]);
 
   const params = useMemo(
-    () => ({ page, limit, search, folder, type }),
-    [page, limit, search, folder, type],
+    () => ({ page, limit, search, folder, type, sort }),
+    [page, limit, search, folder, type, sort],
   );
 
   const { data, isFetching } = useQuery({
@@ -95,6 +111,14 @@ export function LibraryScreen() {
   const total = meta?.total ?? items.length;
   const rangeStart = total === 0 ? 0 : (currentPage - 1) * limit + 1;
   const rangeEnd = Math.min(currentPage * limit, total);
+
+  function handlePageChange(nextPage: number) {
+    setPage(nextPage);
+    const gridTop = gridTopRef.current;
+    if (gridTop && gridTop.getBoundingClientRect().top < 0) {
+      gridTop.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
 
   async function handleUpload(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -197,7 +221,7 @@ export function LibraryScreen() {
         <div>
           <h1 className="adm-page-title">Thư viện ảnh &amp; video</h1>
           <p className="adm-page-subtitle">
-            {meta?.total ?? 0} file · {formatBytes(data?.totalSize ?? 0)}
+            {total} file · {formatBytes(data?.totalSize ?? 0)}
             {videoProgress !== null && ` · đang tải video ${videoProgress}%`}
           </p>
         </div>
@@ -275,9 +299,46 @@ export function LibraryScreen() {
             </option>
           ))}
         </select>
+        <select
+          className="dt-filter"
+          value={sort}
+          onChange={(e) => setSort(e.target.value as LibrarySort)}
+          aria-label="Sắp xếp"
+        >
+          {SORT_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <div className="lb-page-step">
+          <button
+            type="button"
+            className="adm-btn"
+            onClick={() => handlePageChange(currentPage - 1)}
+            disabled={currentPage <= 1}
+            aria-label="Trang trước"
+            title="Trang trước"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <span>
+            {currentPage} / {totalPages}
+          </span>
+          <button
+            type="button"
+            className="adm-btn"
+            onClick={() => handlePageChange(currentPage + 1)}
+            disabled={currentPage >= totalPages}
+            aria-label="Trang sau"
+            title="Trang sau"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
       </div>
 
-      <div className="lb-card">
+      <div ref={gridTopRef} className="lb-card">
         {isFetching && items.length === 0 ? (
           <p className="lb-msg">Đang tải…</p>
         ) : items.length === 0 ? (
@@ -363,10 +424,10 @@ export function LibraryScreen() {
             total={total}
             rangeStart={rangeStart}
             rangeEnd={rangeEnd}
-            onPageChange={setPage}
+            onPageChange={handlePageChange}
             limit={limit}
             onLimitChange={setLimit}
-            pageSizeOptions={[12, 24, 48, 96]}
+            pageSizeOptions={[24, 48, 96]}
             unit="file"
           />
         )}

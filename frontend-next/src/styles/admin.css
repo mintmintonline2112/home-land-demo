@@ -1767,6 +1767,9 @@ textarea.gf-control {
 @media (min-width: 1200px) {
   .lb-grid { grid-template-columns: repeat(6, 1fr); }
 }
+@media (min-width: 1600px) {
+  .lb-grid { grid-template-columns: repeat(8, 1fr); }
+}
 .lb-item {
   overflow: hidden;
   border: 1px solid var(--admin-line);
@@ -1855,6 +1858,18 @@ textarea.gf-control {
 }
 .lb-paging {
   margin-top: 20px;
+}
+.lb-page-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.lb-page-step span {
+  min-width: 56px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--admin-muted);
 }
 .lb-overlay {
   position: fixed;
