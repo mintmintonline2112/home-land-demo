@@ -1,11 +1,14 @@
 /**
  * Section `profile`: giới thiệu một người (môi giới) — ảnh chân dung có khung lồng bên trái; eyebrow, tên, chức danh, đoạn giới thiệu,
- * danh sách điểm nổi bật 2 cột có dấu tick và 2 nút bên phải.
+ * danh sách điểm nổi bật 2 cột có dấu tick, khung thông tin hành nghề (license DRE, công ty môi giới, văn phòng, liên hệ) và 2 nút bên phải.
  * Dùng bởi: sections/index.ts (registry) qua SectionRenderer.
  * Lưu ý: CMS đọc heading (tên), subheading (eyebrow), content (giới thiệu, rich-text), metadata.role, image, imageAlt, highlights (danh sách chuỗi),
- * ctaLabel/ctaHref (nút đặc), cta2Label/cta2Href (nút viền), background.
+ * ctaLabel/ctaHref (nút đặc), cta2Label/cta2Href (nút viền), background. Khung thông tin hành nghề lấy từ resolveContact
+ * (config/contact.ts + Admin → Trang Liên hệ), không nhập trong CMS; số license DRE phải đúng với thẻ môi giới.
  */
+import type { ReactNode } from "react";
 import { PHOTO_FRAME } from "@/app/(site)/_components/ui";
+import { getSiteSettings, resolveContact, type SiteContact } from "@/settings/site-settings";
 import { cn } from "@/utils/cn";
 import {
   Cta,
@@ -21,13 +24,55 @@ import {
   type SectionProps,
 } from "../_shared";
 
-export function Profile({ section, index = 0 }: SectionProps) {
+const CREDENTIAL_LINK = "text-inherit hover:text-navy-700";
+
+function Credential({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="mb-1 text-2xs font-bold tracking-md text-ink-faint uppercase">{label}</dt>
+      <dd className="m-0 text-sm leading-relaxed text-navy-900">{children}</dd>
+    </div>
+  );
+}
+
+function Credentials({ contact }: { contact: SiteContact }) {
+  return (
+    <dl className="mb-8 grid gap-x-6 gap-y-4 border-y border-line py-5 sm:grid-cols-2">
+      <Credential label="License">
+        <span className="font-semibold">Realtor® · {contact.agentLicense}</span>
+      </Credential>
+      <Credential label="Brokerage">
+        {contact.office}
+        <br />
+        {contact.brokerageLicense}
+      </Credential>
+      <Credential label="Office">
+        {contact.address}
+        <br />
+        {contact.location}
+      </Credential>
+      <Credential label="Contact">
+        <a href={contact.phoneHref} className={CREDENTIAL_LINK}>
+          {contact.phone}
+        </a>
+        <br />
+        <a href={`mailto:${contact.email}`} className={cn(CREDENTIAL_LINK, "break-all")}>
+          {contact.email}
+        </a>
+      </Credential>
+    </dl>
+  );
+}
+
+export async function Profile({ section, index = 0 }: SectionProps) {
   const image = textOf(section, "image");
   const role = textOf(section, "role");
   const highlights = textListOf(section, "highlights");
   const id = anchorIdOf(section, "profile");
 
   if (!section?.heading) return null;
+
+  const contact = resolveContact(await getSiteSettings());
 
   return (
     <Shell id={id} tone={toneOf(section, index)}>
@@ -60,6 +105,7 @@ export function Profile({ section, index = 0 }: SectionProps) {
               ))}
             </ul>
           ) : null}
+          <Credentials contact={contact} />
           <div className="flex flex-wrap gap-3">
             <Cta label={textOf(section, "ctaLabel")} href={textOf(section, "ctaHref")} className="btn btn-primary" />
             <Cta label={textOf(section, "cta2Label")} href={textOf(section, "cta2Href")} className="btn btn-ghost-dark" />
