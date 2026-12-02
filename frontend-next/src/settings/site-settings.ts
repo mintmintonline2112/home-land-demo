@@ -77,6 +77,7 @@ export function resolveContact(settings: SiteSettings) {
     location: company.location?.trim() || SITE_CONTACT.location,
     address: company.address?.trim() || SITE_CONTACT.address,
     email: company.email?.trim() || SITE_CONTACT.email,
+    secondaryEmail: company.secondaryEmail?.trim() || SITE_CONTACT.secondaryEmail,
     phone,
     phoneHref: `tel:${phone.replace(/[^\d+]/g, "")}`,
     hours: company.hours?.trim() || SITE_CONTACT.hours,

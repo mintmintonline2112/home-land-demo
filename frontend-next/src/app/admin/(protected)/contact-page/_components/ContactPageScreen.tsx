@@ -21,7 +21,7 @@ import { DEFAULT_INTERESTS } from '@/settings/contact-page';
 type Hero = { eyebrow: string; title: string; lead: string; zhEyebrow: string; zhTitle: string; zhLead: string };
 type Social = { facebook: string; youtube: string; instagram: string; tiktok: string };
 type Company = {
-  name: string; location: string; address: string; phone: string; email: string; hours: string;
+  name: string; location: string; address: string; phone: string; email: string; secondaryEmail: string; hours: string;
   mapUrl: string; zhName: string; zhLocation: string; zhAddress: string;
 };
 type FormConfig = { enabled: boolean; kicker: string; title: string; note: string; zhKicker: string; zhTitle: string; zhNote: string };
@@ -30,7 +30,7 @@ type Interest = { value: string; zh: string };
 const EMPTY_HERO: Hero = { eyebrow: '', title: '', lead: '', zhEyebrow: '', zhTitle: '', zhLead: '' };
 const EMPTY_SOCIAL: Social = { facebook: '', youtube: '', instagram: '', tiktok: '' };
 const EMPTY_COMPANY: Company = {
-  name: '', location: '', address: '', phone: '', email: '', hours: '', mapUrl: '',
+  name: '', location: '', address: '', phone: '', email: '', secondaryEmail: '', hours: '', mapUrl: '',
   zhName: '', zhLocation: '', zhAddress: '',
 };
 const EMPTY_FORM: FormConfig = { enabled: true, kicker: '', title: '', note: '', zhKicker: '', zhTitle: '', zhNote: '' };
@@ -73,7 +73,8 @@ export function ContactPageScreen() {
     setCompany({
       name: toText(config.company?.name), location: toText(config.company?.location),
       address: toText(config.company?.address), phone: toText(config.company?.phone),
-      email: toText(config.company?.email), hours: toText(config.company?.hours), mapUrl: toText(config.company?.mapUrl),
+      email: toText(config.company?.email), secondaryEmail: toText(config.company?.secondaryEmail),
+      hours: toText(config.company?.hours), mapUrl: toText(config.company?.mapUrl),
       zhName: toText(config.company?.vi?.name), zhLocation: toText(config.company?.vi?.location),
       zhAddress: toText(config.company?.vi?.address),
     });
@@ -118,7 +119,8 @@ export function ContactPageScreen() {
         social: dropEmptyFields({ ...social }),
         company: dropEmptyFields({
           name: company.name, location: company.location, address: company.address,
-          phone: company.phone, email: company.email, hours: company.hours, mapUrl: company.mapUrl,
+          phone: company.phone, email: company.email, secondaryEmail: company.secondaryEmail,
+          hours: company.hours, mapUrl: company.mapUrl,
           vi: dropEmptyFields({ name: company.zhName, location: company.zhLocation, address: company.zhAddress }),
         }),
         form: dropEmptyFields({
@@ -229,8 +231,9 @@ export function ContactPageScreen() {
         {renderTextField('Địa chỉ', company.address, (value) => setCompany({ ...company, address: value }), { rows: 2, placeholder: SITE_CONTACT.address })}
         <div className="st-media-row">
           <div style={{ flex: 1 }}>{renderTextField('Email', company.email, (value) => setCompany({ ...company, email: value }), { placeholder: SITE_CONTACT.email, type: 'email' })}</div>
-          <div style={{ flex: 1 }}>{renderTextField('Giờ mở cửa', company.hours, (value) => setCompany({ ...company, hours: value }), { placeholder: SITE_CONTACT.hours })}</div>
+          <div style={{ flex: 1 }}>{renderTextField('Email phụ', company.secondaryEmail, (value) => setCompany({ ...company, secondaryEmail: value }), { placeholder: SITE_CONTACT.secondaryEmail, type: 'email' })}</div>
         </div>
+        {renderTextField('Giờ mở cửa', company.hours, (value) => setCompany({ ...company, hours: value }), { placeholder: SITE_CONTACT.hours })}
         {renderTextField('Link Google Maps (tùy chọn)', company.mapUrl, (value) => setCompany({ ...company, mapUrl: value }), { placeholder: 'https://maps.app.goo.gl/...', type: 'url' })}
         <details className="gf-group">
           <summary className="gf-group-summary"><strong>Bản dịch tiếng Việt</strong><small>Điện thoại / email dùng chung, chỉ dịch tên và địa chỉ.</small></summary>

@@ -76,6 +76,10 @@ export async function Contact({ section, index = 0 }: SectionProps) {
                 {contact.email}
               </a>
               <br />
+              <a href={`mailto:${contact.secondaryEmail}`} className="text-inherit hover:text-navy-700">
+                {contact.secondaryEmail}
+              </a>
+              <br />
               <a href={contact.website} className="text-inherit underline hover:text-navy-700">
                 {contact.website.replace(/^https?:\/\//, "")}
               </a>

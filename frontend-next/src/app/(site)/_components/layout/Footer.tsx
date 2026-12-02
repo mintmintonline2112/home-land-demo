@@ -89,6 +89,10 @@ export function Footer({
               <Icon name="mail" className="mt-0.5 h-4 w-4" />
               {contact.email}
             </a>
+            <a className={`${CONTACT_ROW} hover:text-light`} href={`mailto:${contact.secondaryEmail}`}>
+              <Icon name="mail" className="mt-0.5 h-4 w-4" />
+              {contact.secondaryEmail}
+            </a>
             <a className={`${CONTACT_ROW} underline hover:text-light`} href={contact.website}>
               <Icon name="link" className="mt-0.5 h-4 w-4" />
               {contact.website.replace(/^https?:\/\//, "")}

@@ -25,6 +25,7 @@ export type ContactPageConfig = {
     address?: string;
     phone?: string;
     email?: string;
+    secondaryEmail?: string;
     hours?: string;
     mapUrl?: string;
     vi?: { name?: string; location?: string; address?: string };
