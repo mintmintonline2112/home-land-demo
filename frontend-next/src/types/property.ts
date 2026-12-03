@@ -2,6 +2,7 @@
  * Kiểu dữ liệu nhà đăng bán (listing) mà site public hiển thị: thẻ nhà, trang chi tiết, bộ lọc tìm kiếm.
  * Dùng bởi: app/(site)/_lib/properties.ts, sections property-grid, trang properties (danh sách + bản đồ) và properties/[slug].
  * Lưu ý: API backend (client/properties) trả hơi khác (description là văn bản, isFeatured…); _lib/properties.ts (toProperty) đổi sang kiểu này.
+ * descriptionVi lấy từ translations.vi.description, rỗng nghĩa là nhà chưa có mô tả tiếng Việt.
  * PropertyFilters là tham số trên URL /properties (bounds = "nam,tây,bắc,đông"); latitude / longitude null thì nhà không có ghim bản đồ.
  */
 export type PropertyType = "house" | "condo" | "townhouse" | "luxury";
@@ -39,6 +40,7 @@ export type Property = {
   featured: boolean;
   listedAt: string;
   description: string[];
+  descriptionVi: string[];
   amenities: string[];
   images: PropertyImage[];
 };

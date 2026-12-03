@@ -3,8 +3,9 @@
  * Dùng bởi: sections/index.ts (registry) qua SectionRenderer.
  * Lưu ý: CMS đọc heading, subheading, content, metadata.items [{title, text, image, alt, credit, href}], note, ctaLabel, ctaHref, background.
  * Thẻ không có href thì vẫn hiện nhưng không bấm được và không có mũi tên. credit = dòng ghi nguồn ảnh (tác giả + giấy phép, bắt buộc với
- * ảnh Wikimedia CC BY / CC BY-SA), hiện chữ nhỏ ở góc dưới ảnh.
+ * ảnh Wikimedia CC BY / CC BY-SA), hiện chữ nhỏ ở góc dưới ảnh. Link nội bộ đi qua SiteLink (giữ /vi khi đang xem tiếng Việt).
  */
+import { SiteLink } from "@/app/(site)/_components/i18n/SiteLink";
 import { CARD, CARD_HOVER, PHOTO_FRAME, PHOTO_ZOOM } from "@/app/(site)/_components/ui";
 import { cn } from "@/utils/cn";
 import {
@@ -62,9 +63,9 @@ export function MediaCards({ section, index = 0 }: SectionProps) {
         {rows.map((row, i) => (
           <li key={row.title ?? i}>
             {row.href ? (
-              <a href={row.href} className={cn(CARD, CARD_HOVER, "group block h-full text-inherit")}>
+              <SiteLink href={row.href} className={cn(CARD, CARD_HOVER, "group block h-full text-inherit")}>
                 <CardBody row={row} />
-              </a>
+              </SiteLink>
             ) : (
               <div className={cn(CARD, "h-full")}>
                 <CardBody row={row} />

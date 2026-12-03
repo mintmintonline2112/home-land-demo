@@ -3,11 +3,13 @@
  * Dùng bởi: mọi section qua _shared/index.ts (và sections/_template).
  * Lưu ý: Shell là <section> duy nhất của một section; Head lo quy tắc ẩn eyebrow toàn site, align="left" không bọc div
  * (cột chứa phải mang `reveal`). `.reveal` / `.reveal-group` thuộc layer effects (thắng class Tailwind): đừng đặt
- * opacity / transform / transition lên chính phần tử đó. Cta không có link thì trỏ về trang Liên hệ.
+ * opacity / transform / transition lên chính phần tử đó. Cta không có link thì trỏ về trang Liên hệ; link nội bộ đi qua SiteLink
+ * (tự thêm /vi khi đang xem tiếng Việt).
  */
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { siteRoutes } from "@/config/routes";
 import { cn } from "@/utils/cn";
+import { SiteLink } from "@/app/(site)/_components/i18n/SiteLink";
 import {
   Eyebrow,
   SECTION,
@@ -188,11 +190,11 @@ export function Cta({
 }) {
   if (!label) return null;
   return (
-    <a href={href || siteRoutes.contact} className={className} style={style}>
+    <SiteLink href={href || siteRoutes.contact} className={className} style={style}>
       {children}
       {label}
       {trailing}
-    </a>
+    </SiteLink>
   );
 }
 

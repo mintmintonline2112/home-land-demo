@@ -5,6 +5,7 @@
  * Dùng bởi: properties/quick-create/page.tsx (nút "Nhập nhanh" ở PropertyList).
  * Lưu ý: tên nhà = số nhà + đường, ngày đăng = hôm nay, vùng đoán theo thành phố (quick-listing.ts); toạ độ để backend tự tìm khi lưu.
  * Ảnh được nén trên trình duyệt rồi tải vào Thư viện, thư mục "properties". Thông số còn lại (garage, HOA, SEO…) sửa ở form đầy đủ.
+ * "Mô tả (Tiếng Việt)" gửi vào translations.vi.description cho bản /vi của trang nhà; để trống thì không gửi bản dịch.
  */
 
 import Link from 'next/link';
@@ -40,6 +41,7 @@ type QuickValues = {
   type: string;
   status: string;
   description: string;
+  descriptionVi: string;
   isActive: boolean;
   isFeatured: boolean;
 };
@@ -55,6 +57,7 @@ const EMPTY_VALUES: QuickValues = {
   type: 'house',
   status: 'For Sale',
   description: '',
+  descriptionVi: '',
   isActive: true,
   isFeatured: false,
 };
@@ -194,6 +197,7 @@ export function PropertyQuickForm() {
         sqft: toWholeNumber(values.sqft),
         yearBuilt: yearBuilt >= 1800 ? yearBuilt : undefined,
         description: values.description.trim() || undefined,
+        translations: values.descriptionVi.trim() ? { vi: { description: values.descriptionVi.trim() } } : undefined,
         images: images.length ? images.map((image) => ({ src: image.src, alt: `${title}, ${address.city}` })) : undefined,
       });
       await queryClient.invalidateQueries({ queryKey: PROPERTY_QUERY_KEY });
@@ -305,6 +309,16 @@ export function PropertyQuickForm() {
             value={values.description}
             placeholder="Mỗi đoạn cách nhau một dòng trống"
             onChange={(event) => updateValue('description', event.target.value)}
+          />
+        </label>
+
+        <label className={LABEL_CLASS}>Mô tả (Tiếng Việt)
+          <textarea
+            className={INPUT_CLASS}
+            rows={6}
+            value={values.descriptionVi}
+            placeholder="Hiện ở bản tiếng Việt của trang. Để trống thì dùng mô tả tiếng Anh."
+            onChange={(event) => updateValue('descriptionVi', event.target.value)}
           />
         </label>
       </section>

@@ -3,6 +3,8 @@
  * cột phải là thẻ môi giới + form hẹn xem nhà + thẻ gọi điện; cuối trang là nhà cùng vùng.
  * Dùng bởi: Next.js App Router (route động /properties/[slug]).
  * Lưu ý: nhà lấy từ _lib/properties.ts (API backend); thông tin môi giới lấy từ resolveContact (Admin → Trang Liên hệ, trống thì config/contact.ts).
+ * Bản /vi dịch nhãn, trạng thái, loại nhà (site-messages.ts), tiện ích (amenity-labels.ts); mô tả dùng bản tiếng Việt admin nhập
+ * (translations.vi.description), chưa có thì giữ mô tả tiếng Anh. Tên nhà (thường là địa chỉ) giữ nguyên.
  */
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -10,10 +12,14 @@ import type { ReactNode } from "react";
 import { PropertyInquiryForm } from "@/app/(site)/_components/forms";
 import { PropertyCard } from "@/app/(site)/_components/property/PropertyCard";
 import { Icon } from "@/app/(site)/_components/sections/_shared/icons";
-import { Breadcrumbs, CARD, DemoBadge, Eyebrow, SECTION } from "@/app/(site)/_components/ui";
+import { Breadcrumbs } from "@/app/(site)/_components/Breadcrumbs";
+import { CARD, DemoBadge, Eyebrow, SECTION } from "@/app/(site)/_components/ui";
 import { getProperty, getRelatedProperties } from "@/app/(site)/_lib/properties";
 import { formatArea, formatFullAddress, formatPrice } from "@/app/(site)/_lib/property-format";
 import { buildPageMetadata } from "@/app/(site)/_lib/seo";
+import { getSiteLang } from "@/app/(site)/_lib/site-lang";
+import { siteMessagesOf, translateLabel } from "@/app/(site)/_lib/site-messages";
+import { translateAmenityToVietnamese } from "@/app/(site)/_lib/amenity-labels";
 import { siteRoutes } from "@/config/routes";
 import { getSiteSettings, resolveContact } from "@/settings/site-settings";
 import { cn } from "@/utils/cn";
@@ -26,11 +32,17 @@ const PANEL_TITLE = "mb-5 border-b border-line pb-4 text-xl font-bold text-navy-
 
 export async function generateMetadata({ params }: { params: PropertyParams }): Promise<Metadata> {
   const { slug } = await params;
-  const property = await getProperty(slug);
-  if (!property) return { title: "Property not found", robots: { index: false } };
+  const [property, lang] = await Promise.all([getProperty(slug), getSiteLang()]);
+  const messages = siteMessagesOf(lang);
+  if (!property) return { title: messages.propertyDetail.notFound, robots: { index: false } };
   return buildPageMetadata({
     title: `${property.title}, ${property.city}`,
-    description: `${property.beds}-bedroom ${property.typeLabel.toLowerCase()} in ${property.city}, CA — ${formatPrice(property.price)}. Full details, photos, and a showing with Sean Truong.`,
+    description: messages.propertyDetail.metaDescription(
+      property.beds,
+      translateLabel(messages.property.typeLabels, property.typeLabel),
+      property.city,
+      formatPrice(property.price),
+    ),
     path: siteRoutes.property(property.slug),
     image: property.images[0]?.src,
   });
@@ -50,25 +62,31 @@ export default async function PropertyDetailPage({ params }: { params: PropertyP
   const property = await getProperty(slug);
   if (!property) notFound();
 
-  const [settings, relatedProperties] = await Promise.all([getSiteSettings(), getRelatedProperties(property)]);
+  const [settings, relatedProperties, lang] = await Promise.all([getSiteSettings(), getRelatedProperties(property), getSiteLang()]);
   const agent = resolveContact(settings);
+  const messages = siteMessagesOf(lang);
+  const labels = messages.propertyDetail;
+  const statusLabel = translateLabel(messages.property.statuses, property.status);
+  const isVietnamese = lang === "vi";
+  const description = isVietnamese && property.descriptionVi.length > 0 ? property.descriptionVi : property.description;
+  const amenities = isVietnamese ? property.amenities.map(translateAmenityToVietnamese) : property.amenities;
 
   const overview = [
-    { icon: "bed", value: String(property.beds), label: "Bedrooms" },
-    { icon: "bath", value: String(property.baths), label: "Bathrooms" },
-    { icon: "area", value: formatArea(property.sqft), label: "Living Area" },
-    { icon: "car", value: String(property.garage), label: "Garage Spaces" },
+    { icon: "bed", value: String(property.beds), label: labels.bedrooms },
+    { icon: "bath", value: String(property.baths), label: labels.bathrooms },
+    { icon: "area", value: formatArea(property.sqft), label: labels.livingArea },
+    { icon: "car", value: String(property.garage), label: labels.garageSpaces },
   ];
   const details = [
-    ["Listing ID", property.listingId],
-    ["Property Type", property.typeLabel],
-    ["Status", property.status],
-    ["Lot Size", property.lotSize],
-    ["Living Area", formatArea(property.sqft)],
-    ["Stories", String(property.stories)],
-    ["Year Built", String(property.yearBuilt)],
-    ["Facing", property.facing],
-    ["HOA Fees", property.hoa],
+    [labels.listingId, property.listingId],
+    [labels.propertyType, translateLabel(messages.property.typeLabels, property.typeLabel)],
+    [labels.status, statusLabel],
+    [labels.lotSize, property.lotSize],
+    [labels.livingArea, formatArea(property.sqft)],
+    [labels.stories, String(property.stories)],
+    [labels.yearBuilt, String(property.yearBuilt)],
+    [labels.facing, property.facing],
+    [labels.hoaFees, property.hoa],
   ];
 
   return (
@@ -77,8 +95,8 @@ export default async function PropertyDetailPage({ params }: { params: PropertyP
         <div className="site-container">
           <Breadcrumbs
             items={[
-              { label: "Home", href: siteRoutes.home },
-              { label: "Property Search", href: siteRoutes.properties },
+              { label: messages.common.home, href: siteRoutes.home },
+              { label: labels.propertySearch, href: siteRoutes.properties },
               { label: property.title },
             ]}
           />
@@ -98,7 +116,7 @@ export default async function PropertyDetailPage({ params }: { params: PropertyP
             </div>
             <div className="text-right max-[640px]:text-left">
               <span className="mb-2 inline-block bg-navy-800 px-3 py-1.5 text-2xs font-bold tracking-sm text-light uppercase">
-                {property.status}
+                {statusLabel}
               </span>
               <p className="m-0 text-h3 leading-none font-extrabold text-navy-900">{formatPrice(property.price)}</p>
             </div>
@@ -110,7 +128,7 @@ export default async function PropertyDetailPage({ params }: { params: PropertyP
                 <PropertyGallery images={property.images} title={property.title} status={property.status} />
               </div>
 
-              <Panel title="Overview">
+              <Panel title={labels.overview}>
                 <dl className="m-0 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   {overview.map((item) => (
                     <div key={item.label} className="flex items-center gap-3 bg-cream px-4 py-5">
@@ -124,17 +142,17 @@ export default async function PropertyDetailPage({ params }: { params: PropertyP
                 </dl>
               </Panel>
 
-              <Panel title="Description">
+              <Panel title={labels.description}>
                 <div className="text-base leading-relaxed text-ink-soft">
-                  {property.description.map((paragraph) => (
+                  {description.map((paragraph) => (
                     <p key={paragraph.slice(0, 32)}>{paragraph}</p>
                   ))}
                 </div>
               </Panel>
 
-              <Panel title="Amenities">
+              <Panel title={labels.amenities}>
                 <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {property.amenities.map((amenity) => (
+                  {amenities.map((amenity) => (
                     <li key={amenity} className="flex items-center gap-3 text-sm text-ink-soft">
                       <Icon name="check" className="h-4 w-4 text-navy-700" />
                       {amenity}
@@ -143,7 +161,7 @@ export default async function PropertyDetailPage({ params }: { params: PropertyP
                 </ul>
               </Panel>
 
-              <Panel title="Property Details">
+              <Panel title={labels.details}>
                 <table className="w-full border-collapse text-sm">
                   <tbody>
                     {details.map(([label, value]) => (
@@ -158,12 +176,12 @@ export default async function PropertyDetailPage({ params }: { params: PropertyP
                 </table>
               </Panel>
 
-              <Panel title="Location">
+              <Panel title={labels.location}>
                 {property.latitude !== null && property.longitude !== null ? (
                   <LocationMap
                     latitude={property.latitude}
                     longitude={property.longitude}
-                    label={`Map of ${formatFullAddress(property)}`}
+                    label={labels.mapOf(formatFullAddress(property))}
                   />
                 ) : (
                   <div className="grid aspect-[16/7] place-items-center bg-[linear-gradient(135deg,var(--cream)_0%,var(--line)_100%)]">
@@ -213,8 +231,8 @@ export default async function PropertyDetailPage({ params }: { params: PropertyP
               </div>
 
               <div className={cn(CARD, "reveal p-6")}>
-                <h2 className="mb-3 text-base font-bold text-navy-900">Schedule a Private Tour</h2>
-                <p className="mb-5 text-sm text-ink-faint">Call Sean directly to book an in-person or virtual showing within 24 hours.</p>
+                <h2 className="mb-3 text-base font-bold text-navy-900">{labels.privateTour}</h2>
+                <p className="mb-5 text-sm text-ink-faint">{labels.privateTourBody}</p>
                 <a href={agent.phoneHref} className="btn btn-ghost-dark btn-block">
                   <Icon name="phone" />
                   {agent.phone}
@@ -229,8 +247,8 @@ export default async function PropertyDetailPage({ params }: { params: PropertyP
         <section className={cn(SECTION, "bg-cream")}>
           <div className="site-container">
             <div className="reveal mx-auto mb-12 text-center">
-              <Eyebrow center>You May Also Like</Eyebrow>
-              <h2 className="text-h3">Similar Homes Nearby</h2>
+              <Eyebrow center>{labels.youMayAlsoLike}</Eyebrow>
+              <h2 className="text-h3">{labels.similarHomes}</h2>
             </div>
             <div data-stagger="80" className="reveal reveal-group grid gap-7 md:grid-cols-2 lg:grid-cols-3">
               {relatedProperties.map((related) => (

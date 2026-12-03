@@ -50,8 +50,13 @@ export interface Property {
   images: PropertyImage[] | null;
   metaTitle: string | null;
   metaDescription: string | null;
+  translations: { vi?: { description?: string } } | null;
   sortOrder: number;
   createdAt: string;
+}
+
+export function hasVietnameseDescription(property: Pick<Property, 'translations'>): boolean {
+  return Boolean(property.translations?.vi?.description?.trim());
 }
 
 export const PROPERTY_TYPE_OPTIONS = [

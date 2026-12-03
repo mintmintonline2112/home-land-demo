@@ -2,6 +2,7 @@
  * Kiểm tra dữ liệu gửi lên khi tạo nhà đăng bán (listing).
  * Dùng bởi: properties.controller.ts, dto/update-property.dto.ts.
  * Lưu ý: type / region chỉ nhận mã trong PROPERTY_TYPES / PROPERTY_REGIONS của entity; slug trống thì tự sinh từ title.
+ * translations dạng { "vi": { "description": "..." } }, gửi null để xóa bản dịch.
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -27,6 +28,7 @@ import {
   type PropertyRegion,
   type PropertyType,
 } from '../entities/property.entity';
+import { IsTranslations } from 'src/common/i18n/translations.decorator';
 
 export class PropertyImageDto {
   @ApiProperty({ example: 'uploads/properties/turtle-rock.jpg' })
@@ -242,4 +244,7 @@ export class CreatePropertyDto {
   @IsString()
   @MaxLength(320)
   metaDescription?: string | null;
+
+  @IsTranslations()
+  translations?: Record<string, Record<string, unknown>> | null;
 }

@@ -17,15 +17,18 @@ _components/
 │   ├── index.ts         Registry: key → component (+ bảng tên cũ)
 │   ├── _shared/         Đồ dùng chung của mọi section (data / blocks / icons)
 │   ├── _template/       Bản mẫu cho section mới (`npm run section:new <key>`)
-│   ├── hero/            Hero.tsx + SearchBar.tsx (ô tìm nhà)
+│   ├── hero/            Hero.tsx + SearchBar.client.tsx (ô tìm nhà)
 │   ├── property-grid/   PropertyGrid.tsx + PropertyTabs.client.tsx (tab theo vùng)
 │   ├── contact/         Contact.tsx + ContactPanel.client.tsx (đọc ?topic=)
 │   └── …                (10 section + generic-block)
 │
 ├── property/            PropertyCard + FavoriteButton — thẻ nhà dùng chung (section + trang properties)
+├── i18n/                SiteLangProvider (ngôn ngữ en / vi cho client) + SiteLink (link tự thêm /vi)
 │
 ├── SectionRenderer.tsx  Trang → danh sách section → component theo registry
-├── ui.tsx               Class Tailwind đặt tên (SECTION*, PHOTO_FRAME…) + Eyebrow, PageHero, CtaBand
+├── ui.tsx               Class Tailwind đặt tên (SECTION*, PHOTO_FRAME…) + Eyebrow, CtaBand
+├── PageHero.tsx         Băng tiêu đề đầu trang (server, dịch chữ "Home" theo ngôn ngữ)
+├── Breadcrumbs.tsx      Đường dẫn trang (server)
 └── forms.tsx            ContactForm, PropertyInquiryForm (client; section contact + trang chi tiết nhà dùng)
 ```
 

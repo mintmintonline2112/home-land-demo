@@ -18,13 +18,16 @@ import {
   toneOf,
   type SectionProps,
 } from "../_shared";
+import { getSiteLang } from "@/app/(site)/_lib/site-lang";
+import { siteMessagesOf, translateLabel } from "@/app/(site)/_lib/site-messages";
 import { PropertyTabs } from "./PropertyTabs.client";
 
 const DEFAULT_LIMIT = 6;
 
 export async function PropertyGrid({ section, index = 0 }: SectionProps) {
   const limit = Number(metaOf<number | string>(section, "limit")) || DEFAULT_LIMIT;
-  const properties = await getFeaturedProperties(limit);
+  const [properties, lang] = await Promise.all([getFeaturedProperties(limit), getSiteLang()]);
+  const regionLabels = siteMessagesOf(lang).search.regions;
   const id = anchorIdOf(section, "property-grid");
 
   if (properties.length === 0) return null;
@@ -39,7 +42,7 @@ export async function PropertyGrid({ section, index = 0 }: SectionProps) {
       <PropertyTabs
         properties={properties}
         allLabel={allLabel}
-        tabs={allLabel ? regions.map((region) => ({ value: region, label: REGION_LABELS[region] })) : []}
+        tabs={allLabel ? regions.map((region) => ({ value: region, label: translateLabel(regionLabels, region, REGION_LABELS[region]) })) : []}
       />
       {ctaLabel ? (
         <div className="reveal mt-12 text-center">

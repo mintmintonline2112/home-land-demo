@@ -4,12 +4,15 @@
  * Dùng bởi: app/(site)/layout.tsx.
  * Lưu ý: liên hệ lấy từ Admin (resolveContact), trống thì dùng config/contact.ts; dòng bản quyền đọc footerText của Admin → Cài đặt.
  * Cột "Areas" lấy nhãn từ config/property-search.ts (AREA_GROUPS) theo danh sách FOOTER_AREA_NAMES.
+ * Chữ cố định theo ngôn ngữ đang xem (site-messages.ts); bản tiếng Việt dùng đoạn giới thiệu tiếng Việt thay cho contact.about.
  */
-import Link from "next/link";
 import { Icon } from "@/app/(site)/_components/sections/_shared/icons";
+import { getSiteLang } from "@/app/(site)/_lib/site-lang";
+import { siteMessagesOf } from "@/app/(site)/_lib/site-messages";
 import { AREA_GROUPS } from "@/config/property-search";
 import { siteRoutes } from "@/config/routes";
 import type { SiteContact, SocialLinks } from "@/settings/site-settings";
+import { SiteLink } from "../i18n/SiteLink";
 import { Brand, type BrandProps } from "./Brand";
 import { SocialIcons } from "./SocialIcons";
 
@@ -25,7 +28,7 @@ const FOOTER_AREAS = AREA_GROUPS.flatMap((group) => group.options).filter((optio
   FOOTER_AREA_NAMES.includes(option.value),
 );
 
-export function Footer({
+export async function Footer({
   brand,
   contact,
   footerText,
@@ -36,44 +39,47 @@ export function Footer({
   footerText?: string | null;
   social?: SocialLinks | null;
 }) {
+  const lang = await getSiteLang();
+  const messages = siteMessagesOf(lang);
+  const about = lang === "en" ? contact.about : messages.footer.about;
   return (
     <footer className="bg-navy-900 text-light/65">
       <div className="site-container grid grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] gap-[clamp(2rem,5vw,4rem)] pt-[clamp(3.5rem,6vw,4.5rem)] pb-12 max-[900px]:grid-cols-2 max-[640px]:grid-cols-1">
         <div>
           <Brand isFooter {...brand} />
-          <p className="mt-6 max-w-80 text-sm leading-relaxed">{contact.about}</p>
+          <p className="mt-6 max-w-80 text-sm leading-relaxed">{about}</p>
         </div>
 
-        <nav aria-label="Buy and sell">
-          <h4 className={COLUMN_TITLE}>Buy &amp; Sell</h4>
-          <Link className={FOOTER_LINK} href={siteRoutes.properties}>
-            Property Search
-          </Link>
-          <Link className={FOOTER_LINK} href={siteRoutes.homeSection("featured")}>
-            Featured Homes
-          </Link>
-          <Link className={FOOTER_LINK} href={siteRoutes.homeValuation}>
-            Home Valuation
-          </Link>
-          <Link className={FOOTER_LINK} href={siteRoutes.contactTopic("buy")}>
-            Buyer Consultation
-          </Link>
-          <Link className={FOOTER_LINK} href={siteRoutes.contactTopic("sell")}>
-            Seller Consultation
-          </Link>
+        <nav aria-label={messages.footer.buySellNav}>
+          <h4 className={COLUMN_TITLE}>{messages.footer.buySell}</h4>
+          <SiteLink className={FOOTER_LINK} href={siteRoutes.properties}>
+            {messages.footer.propertySearch}
+          </SiteLink>
+          <SiteLink className={FOOTER_LINK} href={siteRoutes.homeSection("featured")}>
+            {messages.footer.featuredHomes}
+          </SiteLink>
+          <SiteLink className={FOOTER_LINK} href={siteRoutes.homeValuation}>
+            {messages.footer.homeValuation}
+          </SiteLink>
+          <SiteLink className={FOOTER_LINK} href={siteRoutes.contactTopic("buy")}>
+            {messages.footer.buyerConsultation}
+          </SiteLink>
+          <SiteLink className={FOOTER_LINK} href={siteRoutes.contactTopic("sell")}>
+            {messages.footer.sellerConsultation}
+          </SiteLink>
         </nav>
 
-        <nav aria-label="Areas">
-          <h4 className={COLUMN_TITLE}>Areas</h4>
+        <nav aria-label={messages.footer.areas}>
+          <h4 className={COLUMN_TITLE}>{messages.footer.areas}</h4>
           {FOOTER_AREAS.map((area) => (
-            <Link key={area.value} className={FOOTER_LINK} href={siteRoutes.propertiesFiltered({ keyword: area.value })}>
+            <SiteLink key={area.value} className={FOOTER_LINK} href={siteRoutes.propertiesFiltered({ keyword: area.value })}>
               {area.label}
-            </Link>
+            </SiteLink>
           ))}
         </nav>
 
         <div>
-          <h4 className={COLUMN_TITLE}>Contact</h4>
+          <h4 className={COLUMN_TITLE}>{messages.footer.contact}</h4>
           <address className="flex flex-col gap-3.5 not-italic">
             <span className={CONTACT_ROW}>
               <Icon name="pin" className="mt-0.5 h-4 w-4" />
@@ -103,17 +109,17 @@ export function Footer({
       <div className="site-container flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-light/10 py-6 text-sm max-[640px]:flex-col max-[640px]:items-start">
         <div>
           <p className="m-0">
-            © {new Date().getFullYear()} {footerText?.trim() || `${contact.name} · ${contact.office}. All rights reserved.`}
+            © {new Date().getFullYear()} {footerText?.trim() || messages.footer.rightsReserved(`${contact.name} · ${contact.office}`)}
           </p>
           <p className="m-0 mt-1 text-xs text-light/50">
-            Brokerage: {contact.office} · {contact.brokerageLicense} · Equal Housing Opportunity
+            {messages.footer.brokerage}: {contact.office} · {contact.brokerageLicense} · {messages.footer.equalHousing}
           </p>
         </div>
         <SocialIcons
           links={social}
           className="inline-flex items-center gap-2"
           linkClassName="grid h-9 w-9 place-items-center border border-light/20 text-light/70 transition-colors duration-200 ease-brand hover:border-light hover:bg-light hover:text-navy-900 [&>svg]:h-4 [&>svg]:w-4"
-          label={`${contact.name} on social media`}
+          label={messages.footer.socialMedia(contact.name)}
         />
       </div>
     </footer>

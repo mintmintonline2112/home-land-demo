@@ -2,21 +2,25 @@
 
 /**
  * Header site public: thanh trắng dính đầu trang — logo, menu CMS có menu thả xuống (mục nhiều con chia 2 cột; mục trỏ tới /news là
- * menu Blogs có tab danh mục + bài mới, xem BlogMenuPanel.tsx), nút "Schedule Consultation".
+ * menu Blogs có tab danh mục + bài mới, xem BlogMenuPanel.tsx), nút đổi ngôn ngữ EN / VI (LanguageSwitcher.tsx), nút "Schedule Consultation".
  * Dùng bởi: app/(site)/layout.tsx.
  * Lưu ý: chiều cao thanh = biến CSS --header-height (styles/base.css) — trang /properties dựa vào đó để bản đồ vừa khít màn hình.
  * Dưới 1100px menu thu vào nút ☰, menu con thành accordion. Mục có con mở bằng bấm (và rê chuột trên desktop);
  * bấm ra ngoài / Esc / đổi trang thì đóng hết. Mục `showSubmenu: false` hiện như link thường dù có con.
+ * Link đi qua SiteLink (tự thêm /vi khi đang xem tiếng Việt); so mục đang mở bằng đường dẫn đã bỏ tiền tố /vi.
  */
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { SiteMenuItem } from "@/app/(site)/_lib/site-menu";
+import { stripLangPrefix } from "@/config/i18n";
 import { siteRoutes } from "@/config/routes";
 import { cn } from "@/utils/cn";
 import { isActivePath } from "@/utils/route";
+import { useSiteMessages } from "../i18n/SiteLangProvider";
+import { SiteLink } from "../i18n/SiteLink";
 import { BlogMenuPanel, type BlogMenuData } from "./BlogMenuPanel";
 import { Brand, type BrandProps } from "./Brand";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 
 const NAV_LINK =
   "relative inline-flex items-center gap-1 border-0 bg-transparent px-0 py-2 text-sm font-medium text-ink-soft transition-colors duration-200 ease-brand hover:text-navy-900 aria-[current=page]:text-navy-900 aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-0 aria-[current=page]:after:bottom-0 aria-[current=page]:after:h-0.5 aria-[current=page]:after:bg-navy-800 aria-[current=page]:after:content-[''] max-[1100px]:w-full max-[1100px]:justify-between max-[1100px]:border-b max-[1100px]:border-line max-[1100px]:py-3.5 max-[1100px]:text-base";
@@ -39,6 +43,7 @@ export function Header({
   blogMenu?: BlogMenuData;
 }) {
   const pathname = usePathname();
+  const messages = useSiteMessages();
   const headerRef = useRef<HTMLElement>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -74,7 +79,7 @@ export function Header({
   }, []);
 
   const isCurrent = (href: string) =>
-    !href.includes("?") && isActivePath(pathname, href, siteRoutes.home);
+    !href.includes("?") && isActivePath(stripLangPrefix(pathname), href, siteRoutes.home);
 
   return (
     <header
@@ -85,12 +90,12 @@ export function Header({
         isScrolled && "shadow-soft",
       )}
     >
-      <div className="mx-auto flex h-(--header-height) w-[min(1320px,100%-3rem)] items-center justify-between gap-6 max-[640px]:w-[min(1320px,100%-2.2rem)]">
+      <div className="mx-auto flex h-(--header-height) w-[min(1320px,100%-3rem)] items-center justify-between gap-6 max-[640px]:w-[min(1320px,100%-2.2rem)] max-[640px]:gap-2.5">
         <Brand {...brand} />
 
         <nav
           id="site-nav"
-          aria-label="Primary"
+          aria-label={messages.header.primaryNav}
           className={cn(
             "flex items-center gap-7 max-[1280px]:gap-5",
             "max-[1100px]:absolute max-[1100px]:inset-x-0 max-[1100px]:top-full max-[1100px]:max-h-[calc(100vh-5rem)] max-[1100px]:flex-col max-[1100px]:items-stretch max-[1100px]:gap-0 max-[1100px]:overflow-y-auto max-[1100px]:border-b max-[1100px]:border-line max-[1100px]:bg-paper max-[1100px]:px-6 max-[1100px]:pb-6 max-[1100px]:shadow-float",
@@ -105,14 +110,14 @@ export function Header({
               item.href.split(/[?#]/)[0] === siteRoutes.news;
             if (children.length === 0 && !isBlogMenu) {
               return (
-                <Link
+                <SiteLink
                   key={item.key}
                   href={item.href}
                   className={NAV_LINK}
                   aria-current={isCurrent(item.href) ? "page" : undefined}
                 >
                   {item.label}
-                </Link>
+                </SiteLink>
               );
             }
             const isOpen = openKey === item.key;
@@ -170,14 +175,14 @@ export function Header({
                       )}
                     >
                       {children.map((child) => (
-                        <Link
+                        <SiteLink
                           key={child.href + child.label}
                           href={child.href}
                           className={DROPDOWN_LINK}
                           onClick={() => setOpenKey(null)}
                         >
                           {child.label}
-                        </Link>
+                        </SiteLink>
                       ))}
                     </div>
                   )}
@@ -185,27 +190,28 @@ export function Header({
               </div>
             );
           })}
-          <Link
+          <SiteLink
             href={siteRoutes.contact}
             className="btn btn-primary hidden text-xs tracking-sm uppercase max-[1100px]:mt-5 max-[1100px]:inline-flex"
           >
-            Schedule Consultation
-          </Link>
+            {messages.common.scheduleConsultation}
+          </SiteLink>
         </nav>
 
-        <div className="flex items-center gap-3">
-          <Link
+        <div className="flex items-center gap-3 max-[640px]:gap-2">
+          <LanguageSwitcher />
+          <SiteLink
             href={siteRoutes.contact}
             className="btn btn-primary text-xs tracking-sm uppercase max-[1100px]:hidden"
           >
-            Schedule Consultation
-          </Link>
+            {messages.common.scheduleConsultation}
+          </SiteLink>
           <button
             type="button"
             className="hidden h-11 w-11 place-items-center border border-line bg-transparent text-navy-900 max-[1100px]:grid"
             aria-expanded={isMenuOpen}
             aria-controls="site-nav"
-            aria-label={isMenuOpen ? "Close menu" : "Open menu"}
+            aria-label={isMenuOpen ? messages.header.closeMenu : messages.header.openMenu}
             onClick={() => setIsMenuOpen((wasOpen) => !wasOpen)}
           >
             <svg

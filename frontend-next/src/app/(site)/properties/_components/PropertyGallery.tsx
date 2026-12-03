@@ -9,11 +9,14 @@
  * Hàng ảnh nhỏ để w-0 min-w-full: không có thì 30+ ảnh nhỏ kéo cột lưới của trang rộng ra hàng nghìn px.
  * Nút trước / sau ẩn trên máy tính, hiện khi rê chuột vào ảnh; màn hình cảm ứng (hover: none) luôn hiện.
  * Phím mũi tên chỉ đổi ảnh khi con trỏ đang ở trong slider (onKeyDown trên khung), không chiếm phím của cả trang.
+ * Nhãn trạng thái và nhãn trợ năng dịch theo ngôn ngữ đang xem; so "Sold" bằng giá trị gốc.
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { PropertyImage } from "@/types/property";
 import { cn } from "@/utils/cn";
+import { useSiteMessages } from "@/app/(site)/_components/i18n/SiteLangProvider";
+import { translateLabel } from "@/app/(site)/_lib/site-messages";
 
 const SWIPE_MIN_PX = 40;
 
@@ -21,6 +24,7 @@ const toThumbnail = (src: string) => src.replace("w=1400", "w=400");
 
 export function PropertyGallery({ images, title, status }: { images: PropertyImage[]; title: string; status?: string }) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const messages = useSiteMessages();
   const touchStartXRef = useRef<number | null>(null);
   const thumbnailStripRef = useRef<HTMLDivElement>(null);
   const imageCount = images.length;
@@ -64,7 +68,7 @@ export function PropertyGallery({ images, title, status }: { images: PropertyIma
     <div
       role="region"
       aria-roledescription="carousel"
-      aria-label={`${title} photos`}
+      aria-label={messages.property.photosOf(title)}
       tabIndex={0}
       onKeyDown={handleKeyDown}
       className="outline-none"
@@ -89,15 +93,15 @@ export function PropertyGallery({ images, title, status }: { images: PropertyIma
               status === "Sold" ? "bg-danger text-light" : "bg-navy-800 text-light",
             )}
           >
-            {status}
+            {translateLabel(messages.property.statuses, status)}
           </span>
         ) : null}
         {imageCount > 1 ? (
           <>
-            <button type="button" onClick={showPrevious} aria-label="Previous photo" className={cn(arrowClass, "left-4 md:-translate-x-2 md:group-hover:translate-x-0")}>
+            <button type="button" onClick={showPrevious} aria-label={messages.property.previousPhoto} className={cn(arrowClass, "left-4 md:-translate-x-2 md:group-hover:translate-x-0")}>
               <ChevronLeft size={24} strokeWidth={1.5} />
             </button>
-            <button type="button" onClick={showNext} aria-label="Next photo" className={cn(arrowClass, "right-4 md:translate-x-2 md:group-hover:translate-x-0")}>
+            <button type="button" onClick={showNext} aria-label={messages.property.nextPhoto} className={cn(arrowClass, "right-4 md:translate-x-2 md:group-hover:translate-x-0")}>
               <ChevronRight size={24} strokeWidth={1.5} />
             </button>
             <span className="absolute right-4 bottom-4 border border-white/30 bg-navy-900/45 px-3 py-1.5 text-xs font-semibold tracking-[0.12em] text-white tabular-nums backdrop-blur-sm" aria-live="polite">
@@ -113,7 +117,7 @@ export function PropertyGallery({ images, title, status }: { images: PropertyIma
               key={image.src}
               type="button"
               onClick={() => setActiveIndex(index)}
-              aria-label={`View photo ${index + 1}`}
+              aria-label={messages.property.viewPhoto(index + 1)}
               aria-current={index === activeIndex}
               className={cn(
                 "aspect-[3/2] w-28 shrink-0 snap-start overflow-hidden border-2 transition-[border-color,opacity] duration-200 ease-brand sm:w-32",

@@ -1,35 +1,29 @@
 /**
  * Trang News (/news): chip lọc danh mục, bài nổi bật, lưới bài có phân trang, dải CTA hẹn tư vấn.
  * Dùng bởi: Next.js App Router (route /news, nhận ?category=&page=).
- * Lưu ý: tiêu đề / mô tả / ảnh banner lấy từ trang CMS "news" (trống thì dùng NEWS_DEFAULT_TITLE); ngày đăng + số phút đọc theo Admin → Cài đặt.
+ * Lưu ý: tiêu đề / mô tả / ảnh banner lấy từ trang CMS "news" (trống thì dùng news.defaultTitle trong site-messages.ts); ngày đăng + số phút đọc theo Admin → Cài đặt.
  * Class `news-card-thumb` / `news-featured-photo` là móc hiệu ứng GSAP của SiteEffects.tsx.
+ * Bài, danh mục, tiêu đề trang đọc theo ngôn ngữ của URL (/vi/news/ là tiếng Việt); chữ cố định ở site-messages.ts.
  */
 import type { Metadata } from "next";
-import Link from "next/link";
-import {
-  DemoBadge,
-  CtaBand,
-  PageHero,
-  SECTION,
-  SECTION_NOTE,
-} from "@/app/(site)/_components/ui";
+import { SiteLink } from "@/app/(site)/_components/i18n/SiteLink";
+import { PageHero } from "@/app/(site)/_components/PageHero";
+import { DemoBadge, CtaBand, SECTION, SECTION_NOTE } from "@/app/(site)/_components/ui";
 import { cn } from "@/utils/cn";
-import {
-  getBlogCategories,
-  getBlogPosts,
-  getCmsPage,
-  toHeroImageUrl,
-  toMediaUrl,
-} from "@/app/(site)/_lib/cms";
+import { getBlogCategories, getBlogPosts, getCmsPage } from "@/app/(site)/_lib/cms";
+import { toHeroImageUrl, toMediaUrl } from "@/app/(site)/_lib/media-url";
 import { buildPageMetadata } from "@/app/(site)/_lib/seo";
+import { getSiteLang } from "@/app/(site)/_lib/site-lang";
+import { siteMessagesOf, type SiteMessages } from "@/app/(site)/_lib/site-messages";
+import { INTL_LOCALE, type Lang } from "@/config/i18n";
 import { getSiteSettings, resolveContact } from "@/settings/site-settings";
 import type { BlogPost } from "@/types/cms";
 import { siteRoutes } from "@/config/routes";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const page = await getCmsPage("news");
+  const [page, lang] = await Promise.all([getCmsPage("news"), getSiteLang()]);
   return buildPageMetadata({
-    title: page?.metaTitle ?? NEWS_DEFAULT_TITLE,
+    title: page?.metaTitle ?? siteMessagesOf(lang).news.defaultTitle,
     description: page?.metaDescription ?? page?.lead,
     path: siteRoutes.news,
     image: page?.ogImagePath,
@@ -38,8 +32,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const POSTS_PER_PAGE = 7;
-
-const NEWS_DEFAULT_TITLE = "Market Updates & Guides";
 
 const chipClassName = (isActive: boolean) =>
   cn(
@@ -53,20 +45,20 @@ const META_ROW =
   "mb-4 flex flex-wrap items-center gap-3 text-xs tracking-md uppercase";
 const CATEGORY_TAG = "border border-current px-3 py-1 font-semibold";
 
-function formatDate(value: string | null): string {
+function formatDate(value: string | null, lang: Lang): string {
   if (!value) return "";
-  return new Date(value).toLocaleDateString("en-US", {
+  return new Date(value).toLocaleDateString(INTL_LOCALE[lang], {
     month: "long",
     year: "numeric",
   });
 }
 
-function formatReadingTime(post: BlogPost): string {
+function formatReadingTime(post: BlogPost, messages: SiteMessages): string {
   const words = post.content
     .replace(/<[^>]+>/g, " ")
     .split(/\s+/)
     .filter(Boolean).length;
-  return `${Math.max(1, Math.round(words / 200))} min read`;
+  return messages.news.minRead(Math.max(1, Math.round(words / 200)));
 }
 
 function CoverThumb({ post }: { post: BlogPost }) {
@@ -93,10 +85,13 @@ export default async function NewsPage({
   const params = await searchParams;
   const pageNumber = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
 
-  const [cmsPage, settings] = await Promise.all([
+  const [cmsPage, settings, lang] = await Promise.all([
     getCmsPage("news"),
     getSiteSettings(),
+    getSiteLang(),
   ]);
+  const messages = siteMessagesOf(lang);
+  const pageTitle = cmsPage?.title ?? messages.news.defaultTitle;
   const showMeta = settings.showPostMeta !== false;
   const authorName = resolveContact(settings).name;
   const categories = (await getBlogCategories()).filter(
@@ -127,9 +122,9 @@ export default async function NewsPage({
   return (
     <>
       <PageHero
-        title={cmsPage?.title ?? NEWS_DEFAULT_TITLE}
+        title={pageTitle}
         lead={cmsPage?.lead}
-        crumbs={[{ label: cmsPage?.title ?? NEWS_DEFAULT_TITLE }]}
+        crumbs={[{ label: pageTitle }]}
         image={toHeroImageUrl(cmsPage?.heroImagePath)}
         imagePosition={cmsPage?.heroImagePosition}
       />
@@ -138,17 +133,17 @@ export default async function NewsPage({
         <div className="site-container">
           {categories.length > 0 ? (
             <div className="reveal mt-0 mb-4 flex flex-wrap justify-center gap-2">
-              <Link href={siteRoutes.news} className={chipClassName(!activeCategory)}>
-                All
-              </Link>
+              <SiteLink href={siteRoutes.news} className={chipClassName(!activeCategory)}>
+                {messages.news.all}
+              </SiteLink>
               {categories.map((category) => (
-                <Link
+                <SiteLink
                   key={category.slug}
                   href={siteRoutes.newsCategory(category.slug)}
                   className={chipClassName(activeCategory?.slug === category.slug)}
                 >
                   {category.name}
-                </Link>
+                </SiteLink>
               ))}
             </div>
           ) : null}
@@ -165,21 +160,22 @@ export default async function NewsPage({
                   ) : null}
                   {showMeta ? (
                     <span className="text-light-soft">
-                      {formatDate(featured.publishedAt)}
+                      {formatDate(featured.publishedAt, lang)}
                     </span>
                   ) : null}
                 </div>
                 <h2 className="text-h3 text-light">
-                  <Link
+                  <SiteLink
                     href={siteRoutes.newsPost(featured.slug)}
                     className="text-inherit hover:text-light/80"
                   >
                     {featured.title}
-                  </Link>
+                  </SiteLink>
                 </h2>
                 <p className="text-light-soft">{featured.excerpt}</p>
                 <p className="mt-5 border-t border-t-light/20 pt-4 text-sm text-light-soft">
-                  {showMeta ? `${formatReadingTime(featured)} · ` : ""}By {authorName}
+                  {showMeta ? `${formatReadingTime(featured, messages)} · ` : ""}
+                  {messages.common.byAuthor(authorName)}
                 </p>
               </div>
               <div className="news-featured-photo relative flex items-center justify-center p-0">
@@ -205,7 +201,7 @@ export default async function NewsPage({
                   className="tilt-card group reveal flex flex-col overflow-hidden border border-line bg-paper px-7 pt-7 pb-6"
                   key={post.id}
                 >
-                  <Link
+                  <SiteLink
                     href={siteRoutes.newsPost(post.slug)}
                     className="flex grow flex-col text-inherit"
                   >
@@ -219,7 +215,7 @@ export default async function NewsPage({
                       ) : null}
                       {showMeta ? (
                         <span className="text-ink-faint">
-                          {formatDate(post.publishedAt)}
+                          {formatDate(post.publishedAt, lang)}
                         </span>
                       ) : null}
                     </div>
@@ -231,29 +227,29 @@ export default async function NewsPage({
                     </p>
                     {showMeta ? (
                       <p className="m-0 grow border-t border-t-line-soft pt-4 text-base text-ink-soft italic">
-                        {formatReadingTime(post)}
+                        {formatReadingTime(post, messages)}
                       </p>
                     ) : null}
-                  </Link>
+                  </SiteLink>
                 </article>
               ))}
             </div>
           ) : posts.length === 0 ? (
             <p className={cn(SECTION_NOTE, "reveal")}>
               {result
-                ? "No articles published yet — check back soon."
-                : "Could not load articles right now — please try again later."}
+                ? messages.news.noArticles
+                : messages.news.loadFailed}
             </p>
           ) : null}
 
           {totalPages > 1 ? (
             <nav
               className="reveal mt-[clamp(2rem,4vw,3rem)] flex justify-center gap-2"
-              aria-label="Pagination"
+              aria-label={messages.common.pagination}
             >
               {Array.from({ length: totalPages }, (_, index) => index + 1).map(
                 (page) => (
-                  <Link
+                  <SiteLink
                     key={page}
                     href={buildPageHref(page)}
                     className={cn(
@@ -265,7 +261,7 @@ export default async function NewsPage({
                     aria-current={page === pageNumber ? "page" : undefined}
                   >
                     {page}
-                  </Link>
+                  </SiteLink>
                 ),
               )}
             </nav>
@@ -275,15 +271,15 @@ export default async function NewsPage({
       </section>
 
       <CtaBand
-        title="Ready to Buy or Sell in California?"
-        text="Schedule a free consultation — Sean will walk you through the market, in English or Vietnamese."
+        title={messages.news.ctaTitle}
+        text={messages.news.ctaText}
       >
-        <Link href={siteRoutes.contact} className="btn btn-light">
-          Schedule Consultation
-        </Link>
-        <Link href={siteRoutes.properties} className="btn btn-ghost">
-          Browse Listings
-        </Link>
+        <SiteLink href={siteRoutes.contact} className="btn btn-light">
+          {messages.common.scheduleConsultation}
+        </SiteLink>
+        <SiteLink href={siteRoutes.properties} className="btn btn-ghost">
+          {messages.common.browseListings}
+        </SiteLink>
       </CtaBand>
     </>
   );

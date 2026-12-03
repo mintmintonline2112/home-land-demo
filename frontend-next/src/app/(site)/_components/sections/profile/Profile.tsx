@@ -8,6 +8,8 @@
  */
 import type { ReactNode } from "react";
 import { PHOTO_FRAME } from "@/app/(site)/_components/ui";
+import { getSiteLang } from "@/app/(site)/_lib/site-lang";
+import { siteMessagesOf, type SiteMessages } from "@/app/(site)/_lib/site-messages";
 import { getSiteSettings, resolveContact, type SiteContact } from "@/settings/site-settings";
 import { cn } from "@/utils/cn";
 import {
@@ -35,23 +37,23 @@ function Credential({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-function Credentials({ contact }: { contact: SiteContact }) {
+function Credentials({ contact, labels }: { contact: SiteContact; labels: SiteMessages["profile"] }) {
   return (
     <dl className="mb-8 grid gap-x-6 gap-y-4 border-y border-line py-5 sm:grid-cols-2">
-      <Credential label="License">
+      <Credential label={labels.license}>
         <span className="font-semibold">Realtor® · {contact.agentLicense}</span>
       </Credential>
-      <Credential label="Brokerage">
+      <Credential label={labels.brokerage}>
         {contact.office}
         <br />
         {contact.brokerageLicense}
       </Credential>
-      <Credential label="Office">
+      <Credential label={labels.office}>
         {contact.address}
         <br />
         {contact.location}
       </Credential>
-      <Credential label="Contact">
+      <Credential label={labels.contact}>
         <a href={contact.phoneHref} className={CREDENTIAL_LINK}>
           {contact.phone}
         </a>
@@ -72,7 +74,8 @@ export async function Profile({ section, index = 0 }: SectionProps) {
 
   if (!section?.heading) return null;
 
-  const contact = resolveContact(await getSiteSettings());
+  const [settings, lang] = await Promise.all([getSiteSettings(), getSiteLang()]);
+  const contact = resolveContact(settings);
 
   return (
     <Shell id={id} tone={toneOf(section, index)}>
@@ -105,7 +108,7 @@ export async function Profile({ section, index = 0 }: SectionProps) {
               ))}
             </ul>
           ) : null}
-          <Credentials contact={contact} />
+          <Credentials contact={contact} labels={siteMessagesOf(lang).profile} />
           <div className="flex flex-wrap gap-3">
             <Cta label={textOf(section, "ctaLabel")} href={textOf(section, "ctaHref")} className="btn btn-primary" />
             <Cta label={textOf(section, "cta2Label")} href={textOf(section, "cta2Href")} className="btn btn-ghost-dark" />

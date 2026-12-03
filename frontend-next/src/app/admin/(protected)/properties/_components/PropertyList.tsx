@@ -1,7 +1,8 @@
 'use client';
 
 /**
- * Bảng danh sách nhà đăng bán: ảnh bìa, tên, khu vực, giá, nổi bật, ẩn / hiện; lọc theo loại, vùng, nổi bật, hiện; sửa, xoá;
+ * Bảng danh sách nhà đăng bán: ảnh bìa, tên, khu vực, giá, nổi bật, đã có mô tả tiếng Việt chưa, ẩn / hiện; lọc theo loại, vùng,
+ * nổi bật, hiện; sửa, xoá;
  * nút "Nhập nhanh" mở form nhập nhanh (quick-create).
  * Dùng bởi: properties/page.tsx.
  * Lưu ý: bộ lọc boolean gửi 1 / 0 vì cột tinyint của MySQL không so được với chuỗi "true" / "false".
@@ -24,6 +25,7 @@ import {
   PROPERTY_REGION_OPTIONS,
   PROPERTY_TYPE_OPTIONS,
   formatUsd,
+  hasVietnameseDescription,
   labelOf,
   propertyService,
   type Property,
@@ -68,6 +70,18 @@ export function PropertyList() {
       },
       { key: 'price', label: 'Giá', type: 'custom', align: 'right', render: (row) => formatUsd(row.price) },
       { key: 'isFeatured', label: 'Nổi bật', type: 'custom', align: 'center', render: (row) => (row.isFeatured ? '★' : '—') },
+      {
+        key: 'translations',
+        label: 'Tiếng Việt',
+        type: 'custom',
+        align: 'center',
+        render: (row) =>
+          hasVietnameseDescription(row) ? (
+            <span className="text-xs font-semibold text-emerald-600">Đã dịch</span>
+          ) : (
+            <span className="text-xs text-slate-400">Chưa dịch</span>
+          ),
+      },
       { key: 'isActive', label: 'Hiển thị', type: 'status', align: 'center', statusConfig: ACTIVE_STATUS_CONFIG },
       { key: 'actions', label: 'Thao tác', type: 'action', align: 'center' },
     ],

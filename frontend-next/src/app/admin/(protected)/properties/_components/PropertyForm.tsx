@@ -7,6 +7,8 @@
  * Tiện ích nhập dạng thẻ, lưu thành mảng chuỗi; mô tả là văn bản thường, mỗi đoạn cách nhau một dòng trống. Toạ độ để trống thì backend
  * tự lấy từ địa chỉ khi lưu (ghim nhà trên bản đồ website). Thành phố chọn từ danh sách (_lib/property-cities.ts); Vùng chỉ hiển thị,
  * luôn suy từ Thành phố (deriveRegionFromCity) và gửi lên theo Thành phố. Thành phố cũ ngoài danh sách vẫn hiện để admin chọn lại.
+ * "Mô tả (Tiếng Việt)" lưu vào translations.vi.description (site /vi/properties/<slug>/ hiện thay mô tả gốc); để trống thì site dùng
+ * mô tả tiếng Anh. Tiện ích không cần nhập tiếng Việt: site tự dịch các tiện ích phổ biến.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -19,6 +21,7 @@ import type { GenericFormField, GenericFormGroup } from '@/app/admin/_components
 import { getErrorMessage } from '@/app/admin/_lib/api-error';
 import { buildPayload } from '@/app/admin/_lib/crud-service';
 import { toDateInputValue } from '@/app/admin/_lib/format-date';
+import { buildViTranslationsPayload, viFieldKey, viValuesFrom } from '@/app/admin/_lib/translation-fields';
 import {
   PROPERTY_QUERY_KEY,
   PROPERTY_REGION_OPTIONS,
@@ -41,6 +44,7 @@ interface FormValues {
   isActive: boolean;
   images: GalleryImage[];
   description: string;
+  zh_description: string;
   amenities: string;
   address: string;
   neighborhood: string;
@@ -76,6 +80,7 @@ const EMPTY_FORM_VALUES: FormValues = {
   isActive: true,
   images: [],
   description: '',
+  zh_description: '',
   amenities: '',
   address: '',
   neighborhood: '',
@@ -117,7 +122,10 @@ const NULLABLE_KEYS = [
   'listingId',
   'metaTitle',
   'metaDescription',
+  'translations',
 ];
+
+const VI_TRANSLATED_KEYS = ['description'] as const;
 
 const GROUPS: GenericFormGroup[] = [
   { id: 'location', title: 'Địa chỉ', description: 'Thành phố / khu phố dùng cho bộ lọc khu vực; toạ độ dùng để ghim nhà trên bản đồ' },
@@ -170,6 +178,7 @@ export function PropertyForm({ id }: { id?: number }) {
       isActive: data.isActive !== false,
       images: data.images ?? [],
       description: data.description ?? '',
+      ...viValuesFrom(data.translations, VI_TRANSLATED_KEYS),
       amenities: (data.amenities ?? []).join(', '),
       address: data.address ?? '',
       neighborhood: data.neighborhood ?? '',
@@ -226,6 +235,13 @@ export function PropertyForm({ id }: { id?: number }) {
         label: 'Mô tả',
         type: 'textarea',
         placeholder: 'Mỗi đoạn cách nhau một dòng trống',
+      },
+      {
+        key: viFieldKey('description'),
+        label: 'Mô tả (Tiếng Việt)',
+        type: 'textarea',
+        placeholder: 'Mỗi đoạn cách nhau một dòng trống',
+        hint: 'Hiện ở bản tiếng Việt của trang (/vi/properties/…). Để trống thì bản tiếng Việt dùng mô tả tiếng Anh.',
       },
       { key: 'amenities', label: 'Tiện ích', type: 'tags', placeholder: 'Gõ rồi Enter, VD: Pool & Spa' },
 
@@ -318,6 +334,7 @@ export function PropertyForm({ id }: { id?: number }) {
           listingId: toNullableText(values.listingId),
           metaTitle: toNullableText(values.metaTitle),
           metaDescription: toNullableText(values.metaDescription),
+          translations: buildViTranslationsPayload(values, VI_TRANSLATED_KEYS, data?.translations),
         },
         { keepNull: isEdit ? NULLABLE_KEYS : [] },
       );

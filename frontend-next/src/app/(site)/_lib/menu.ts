@@ -3,10 +3,14 @@
  * Dùng bởi: app/(site)/layout.tsx (truyền vào Header).
  * Lưu ý: lỗi API hoặc menu rỗng thì dùng menu tĩnh SITE_MENU_ITEMS (site-menu.ts). getBlogMenu chỉ giữ vài trường cần cho menu
  * (BLOG_MENU_POST_LIMIT bài mới nhất) để HTML mỗi trang không phình; lỗi API thì trả rỗng, menu Blogs vẫn hiện các tab có sẵn.
+ * Nhãn menu đọc theo ngôn ngữ của request (?lang=vi); href giữ đường dẫn tiếng Anh, Header tự thêm /vi qua SiteLink.
  */
 import { apiFetch } from "@/api/api-fetch";
+import { DEFAULT_LANG } from "@/config/i18n";
 import type { BlogMenuData } from "@/app/(site)/_components/layout/BlogMenuPanel";
-import { getBlogCategories, getBlogPosts, toMediaUrl } from "./cms";
+import { getBlogCategories, getBlogPosts } from "./cms";
+import { toMediaUrl } from "./media-url";
+import { getSiteLang } from "./site-lang";
 import { SITE_MENU_ITEMS, type SiteMenuItem } from "./site-menu";
 
 const BLOG_MENU_POST_LIMIT = 24;
@@ -20,8 +24,9 @@ type ApiMenuItem = {
 };
 
 export async function getSiteMenu(): Promise<SiteMenuItem[]> {
+  const lang = await getSiteLang();
   try {
-    const items = await apiFetch<ApiMenuItem[]>("client/menu", {
+    const items = await apiFetch<ApiMenuItem[]>(lang === DEFAULT_LANG ? "client/menu" : `client/menu?lang=${lang}`, {
       next: { revalidate: 60, tags: ["menu"] },
     });
     if (!items?.length) return SITE_MENU_ITEMS;

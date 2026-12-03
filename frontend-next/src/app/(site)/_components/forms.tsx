@@ -5,11 +5,14 @@
  * Dùng bởi: sections/contact/ContactPanel.client.tsx, trang properties/[slug]; home-valuation/_components/ValuationForm.tsx dùng lại
  * postContact, INPUT, RequiredLabel, ErrorLine.
  * Lưu ý: backend bắt buộc fullname, email, phone, message ≥ 10 ký tự; "I'm Interested In" và tên căn nhà gửi vào `subject`.
- * Nhãn ô nhập tiếng Anh cố định vì site chỉ có tiếng Anh; chữ tiêu đề / mô tả / danh sách chủ đề do nơi gọi truyền vào.
+ * Nhãn ô nhập theo ngôn ngữ đang xem (site-messages.ts); chữ tiêu đề / mô tả / danh sách chủ đề do nơi gọi truyền vào.
+ * subject gửi cho admin giữ tiếng Anh để hộp Liên hệ đọc thống nhất.
  */
 import { useState, type FormEvent, type ReactNode } from "react";
 import { env } from "@/config/env";
 import { cn } from "@/utils/cn";
+import type { SiteMessages } from "@/app/(site)/_lib/site-messages";
+import { useSiteMessages } from "./i18n/SiteLangProvider";
 
 const FIELD_ROW = "grid grid-cols-2 gap-x-4 max-[640px]:grid-cols-1";
 const FIELD = "mb-4";
@@ -20,19 +23,19 @@ export const INPUT =
 const TEXTAREA = cn(INPUT, "min-h-32 resize-y");
 const FORM_ERROR = "m-0 mb-4 text-sm text-danger";
 
-export async function postContact(body: Record<string, string | undefined>) {
+export async function postContact(body: Record<string, string | undefined>, errorMessages: SiteMessages["forms"]) {
   const response = await fetch(`${env.publicApiUrl}/client/contact`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(body),
   });
   if (response.status === 429) {
-    throw new Error("You are sending too fast — please wait a minute and try again.");
+    throw new Error(errorMessages.tooFast);
   }
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as { message?: string | string[] } | null;
     const message = Array.isArray(payload?.message) ? payload?.message.join(", ") : payload?.message;
-    throw new Error(message || "Could not send — please try again.");
+    throw new Error(message || errorMessages.sendFailed);
   }
 }
 
@@ -40,6 +43,7 @@ function useContactSubmit(buildBody: (values: Record<string, string>) => Record<
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSent, setIsSent] = useState(false);
+  const messages = useSiteMessages();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -52,11 +56,11 @@ function useContactSubmit(buildBody: (values: Record<string, string>) => Record<
     setIsSending(true);
     setError(null);
     try {
-      await postContact(buildBody(values));
+      await postContact(buildBody(values), messages.forms);
       setIsSent(true);
       form.reset();
     } catch (caughtError) {
-      setError(caughtError instanceof Error ? caughtError.message : "Could not send — please try again.");
+      setError(caughtError instanceof Error ? caughtError.message : messages.forms.sendFailed);
     } finally {
       setIsSending(false);
     }
@@ -79,6 +83,7 @@ export function RequiredLabel({ htmlFor, children, isRequired = true }: { htmlFo
 }
 
 function SuccessPanel({ title, body, onReset }: { title: string; body: string; onReset: () => void }) {
+  const messages = useSiteMessages();
   return (
     <div className="py-8 text-center" role="status">
       <span className="mx-auto mb-5 grid h-14 w-14 place-items-center bg-cream text-navy-800" aria-hidden="true">
@@ -89,7 +94,7 @@ function SuccessPanel({ title, body, onReset }: { title: string; body: string; o
       <h3 className="mb-2 text-xl font-bold text-navy-900">{title}</h3>
       <p className="mb-6 text-sm text-ink-faint">{body}</p>
       <button type="button" className="btn btn-ghost-dark" onClick={onReset}>
-        Send another message
+        {messages.forms.sendAnother}
       </button>
     </div>
   );
@@ -108,7 +113,7 @@ export function ContactForm({
   topics,
   defaultTopic,
   messagePlaceholder,
-  submitLabel = "Send Message",
+  submitLabel,
 }: {
   topics: string[];
   defaultTopic?: string;
@@ -122,15 +127,11 @@ export function ContactForm({
     subject: values.topic || undefined,
     message: values.message,
   }));
+  const messages = useSiteMessages();
+  const labels = messages.forms;
 
   if (isSent) {
-    return (
-      <SuccessPanel
-        title="Thank you — message received"
-        body="Sean will personally get back to you within 24 hours."
-        onReset={resetSent}
-      />
-    );
+    return <SuccessPanel title={labels.messageReceived} body={labels.messageReceivedBody} onReset={resetSent} />;
   }
 
   const initialTopic = defaultTopic && topics.includes(defaultTopic) ? defaultTopic : topics[0];
@@ -139,23 +140,23 @@ export function ContactForm({
     <form onSubmit={handleSubmit} noValidate>
       <div className={FIELD_ROW}>
         <div className={FIELD}>
-          <RequiredLabel htmlFor="cf-name">Full Name</RequiredLabel>
+          <RequiredLabel htmlFor="cf-name">{labels.fullName}</RequiredLabel>
           <input className={INPUT} type="text" id="cf-name" name="fullname" autoComplete="name" required />
         </div>
         <div className={FIELD}>
-          <RequiredLabel htmlFor="cf-phone">Phone Number</RequiredLabel>
+          <RequiredLabel htmlFor="cf-phone">{labels.phoneNumber}</RequiredLabel>
           <input className={INPUT} type="tel" id="cf-phone" name="phone" autoComplete="tel" required />
         </div>
       </div>
       <div className={FIELD_ROW}>
         <div className={FIELD}>
-          <RequiredLabel htmlFor="cf-email">Email</RequiredLabel>
+          <RequiredLabel htmlFor="cf-email">{labels.email}</RequiredLabel>
           <input className={INPUT} type="email" id="cf-email" name="email" autoComplete="email" required />
         </div>
         {topics.length > 0 ? (
           <div className={FIELD}>
             <RequiredLabel htmlFor="cf-topic" isRequired={false}>
-              I&apos;m Interested In
+              {labels.interestedIn}
             </RequiredLabel>
             <select className={INPUT} id="cf-topic" name="topic" defaultValue={initialTopic}>
               {topics.map((topic) => (
@@ -166,7 +167,7 @@ export function ContactForm({
         ) : null}
       </div>
       <div className={FIELD}>
-        <RequiredLabel htmlFor="cf-message">Message</RequiredLabel>
+        <RequiredLabel htmlFor="cf-message">{labels.message}</RequiredLabel>
         <textarea
           className={TEXTAREA}
           id="cf-message"
@@ -179,7 +180,7 @@ export function ContactForm({
       </div>
       <ErrorLine error={error} />
       <button type="submit" className="btn btn-primary" disabled={isSending}>
-        {isSending ? "Sending…" : submitLabel}
+        {isSending ? messages.common.sending : (submitLabel ?? labels.sendMessage)}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="m22 2-7 20-4-9-9-4Z" />
           <path d="M22 2 11 13" />
@@ -192,7 +193,7 @@ export function ContactForm({
 export function PropertyInquiryForm({
   propertyTitle,
   listingId,
-  submitLabel = "Request a Showing",
+  submitLabel,
 }: {
   propertyTitle: string;
   listingId: string;
@@ -205,33 +206,31 @@ export function PropertyInquiryForm({
     subject: `Showing request — ${propertyTitle} (${listingId})`,
     message: values.message,
   }));
+  const messages = useSiteMessages();
+  const labels = messages.forms;
 
   if (isSent) {
     return (
-      <SuccessPanel
-        title="Request received"
-        body={`Sean will contact you shortly to schedule a showing of ${propertyTitle}.`}
-        onReset={resetSent}
-      />
+      <SuccessPanel title={labels.requestReceived} body={labels.requestReceivedBody(propertyTitle)} onReset={resetSent} />
     );
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate>
       <div className={FIELD}>
-        <RequiredLabel htmlFor="pi-name">Full Name</RequiredLabel>
+        <RequiredLabel htmlFor="pi-name">{labels.fullName}</RequiredLabel>
         <input className={INPUT} type="text" id="pi-name" name="fullname" autoComplete="name" required />
       </div>
       <div className={FIELD}>
-        <RequiredLabel htmlFor="pi-phone">Phone Number</RequiredLabel>
+        <RequiredLabel htmlFor="pi-phone">{labels.phoneNumber}</RequiredLabel>
         <input className={INPUT} type="tel" id="pi-phone" name="phone" autoComplete="tel" required />
       </div>
       <div className={FIELD}>
-        <RequiredLabel htmlFor="pi-email">Email</RequiredLabel>
+        <RequiredLabel htmlFor="pi-email">{labels.email}</RequiredLabel>
         <input className={INPUT} type="email" id="pi-email" name="email" autoComplete="email" required />
       </div>
       <div className={FIELD}>
-        <RequiredLabel htmlFor="pi-message">Message</RequiredLabel>
+        <RequiredLabel htmlFor="pi-message">{labels.message}</RequiredLabel>
         <textarea
           className={TEXTAREA}
           id="pi-message"
@@ -239,12 +238,12 @@ export function PropertyInquiryForm({
           rows={4}
           minLength={10}
           required
-          defaultValue={`I'm interested in the ${propertyTitle}. Please get in touch with me.`}
+          defaultValue={labels.inquiryDefaultMessage(propertyTitle)}
         />
       </div>
       <ErrorLine error={error} />
       <button type="submit" className="btn btn-primary btn-block" disabled={isSending}>
-        {isSending ? "Sending…" : submitLabel}
+        {isSending ? messages.common.sending : (submitLabel ?? labels.requestShowing)}
       </button>
     </form>
   );

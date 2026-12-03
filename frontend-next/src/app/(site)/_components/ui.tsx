@@ -1,13 +1,11 @@
 /**
- * Mảnh giao diện dùng chung toàn site: chuỗi class Tailwind đặt tên (SECTION_*, PHOTO_FRAME, CARD…) + Eyebrow, PageHero, CtaBand, DemoBadge.
+ * Mảnh giao diện dùng chung toàn site: chuỗi class Tailwind đặt tên (SECTION_*, PHOTO_FRAME, CARD…) + Eyebrow, CtaBand, DemoBadge.
  * Dùng bởi: các page.tsx trong app/(site), sections/_shared/blocks.tsx và nhiều section, property-card.tsx, sections/_template.
  * Lưu ý: class móc `photo-frame`, `section-flow`, `eyebrow` không mang style riêng, là điểm bám cho effects.css / SiteEffects.tsx.
  * HIDE_HEADING_EYEBROWS = false: thiết kế homeland hiện eyebrow trên mọi tiêu đề; đổi thành true thì chỉ section tick "Hiện eyebrow" mới hiện.
  */
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { SHOW_DEMO_LABELS } from "@/config/demo";
-import { siteRoutes } from "@/config/routes";
 import { cn } from "@/utils/cn";
 
 export const SECTION = "py-(--section-pad)";
@@ -78,83 +76,6 @@ export function DemoBadge({ className }: { className?: string }) {
     >
       Demo
     </span>
-  );
-}
-
-export type Crumb = { label: string; href?: string };
-
-export function Breadcrumbs({ items }: { items: Crumb[] }) {
-  if (items.length === 0) return null;
-  return (
-    <nav aria-label="Breadcrumb" className="text-sm">
-      <ol className="flex flex-wrap items-center gap-2 text-light/70">
-        {items.map((item, index) => (
-          <li key={`${item.label}-${index}`} className="flex items-center gap-2">
-            {index > 0 ? <span aria-hidden="true" className="text-light/40">/</span> : null}
-            {item.href ? (
-              <Link href={item.href} className="text-light hover:text-light/80">
-                {item.label}
-              </Link>
-            ) : (
-              <span aria-current="page">{item.label}</span>
-            )}
-          </li>
-        ))}
-      </ol>
-    </nav>
-  );
-}
-
-export function PageHero({
-  eyebrow,
-  title,
-  lead,
-  crumbs,
-  image,
-  imagePosition,
-}: {
-  eyebrow?: ReactNode;
-  title?: ReactNode;
-  lead?: ReactNode;
-  crumbs?: Crumb[];
-  image?: string | null;
-  imagePosition?: string | null;
-}) {
-  return (
-    <section className="relative isolate overflow-hidden bg-navy-900 text-light">
-      {image ? (
-        <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={image}
-            alt=""
-            aria-hidden="true"
-            fetchPriority="high"
-            className="absolute inset-0 -z-2 h-full w-full object-cover"
-            style={imagePosition ? { objectPosition: imagePosition } : undefined}
-          />
-          <div aria-hidden="true" className="absolute inset-0 -z-1 bg-navy-900/80" />
-        </>
-      ) : null}
-      <div className="site-container py-[clamp(3.5rem,6vw,4.75rem)]">
-        {eyebrow ? (
-          <Eyebrow gold heading className="reveal">
-            {eyebrow}
-          </Eyebrow>
-        ) : null}
-        {title ? (
-          <h1 data-headline className="reveal mb-4 text-h1 text-light">
-            {title}
-          </h1>
-        ) : null}
-        {lead ? <p className="reveal mb-5 max-w-160 text-lg text-light/80">{lead}</p> : null}
-        {crumbs ? (
-          <div className="reveal">
-            <Breadcrumbs items={[{ label: "Home", href: siteRoutes.home }, ...crumbs]} />
-          </div>
-        ) : null}
-      </div>
-    </section>
   );
 }
 

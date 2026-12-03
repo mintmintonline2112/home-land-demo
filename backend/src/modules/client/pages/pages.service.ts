@@ -18,7 +18,7 @@ export class ClientPagesService {
 
   async findPublishedBySlug(
     slug: string,
-    lang: Lang = 'vi',
+    lang: Lang = 'en',
   ): Promise<Page | null> {
     const page = await this.pageRepo.findOne({
       where: {

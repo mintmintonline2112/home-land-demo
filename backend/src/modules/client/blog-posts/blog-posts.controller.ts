@@ -67,7 +67,6 @@ export class ClientBlogPostsController {
           parsedOrderBy,
         );
 
-        if (lang === 'vi') return result;
         return {
           ...result,
           data: result.data.map((post) =>

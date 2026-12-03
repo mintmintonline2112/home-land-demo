@@ -4,6 +4,7 @@
  * Lưu ý: description là văn bản thường, các đoạn cách nhau bằng một dòng trống; amenities là mảng chuỗi; images là mảng {src, alt}
  * (src là link https hoặc đường dẫn uploads/... của Thư viện), ảnh đầu tiên là ảnh bìa; type / region khớp frontend config/property-search.ts.
  * Khóa nguồn chống trùng listing crawl; baths hỗ trợ số lẻ. Toạ độ trống thì nhà không hiện trên bản đồ.
+ * translations.vi.description là mô tả tiếng Việt (site /vi hiện thay mô tả gốc; trống thì giữ tiếng Anh).
  * TypeORM nạp entity theo mẫu tên *.entity.ts, không đổi tên file.
  */
 import { Column, Entity, Index } from 'typeorm';
@@ -151,4 +152,7 @@ export class Property extends BaseEntity {
     nullable: true,
   })
   metaDescription: string | null;
+
+  @Column({ type: 'json', nullable: true })
+  translations: Record<string, Record<string, unknown>> | null;
 }

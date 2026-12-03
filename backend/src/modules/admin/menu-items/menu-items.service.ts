@@ -18,7 +18,7 @@ export class MenuItemsService extends BaseService<MenuItem, number> {
     super(menuRepo);
   }
 
-  async findPublicTree(lang: Lang = 'vi'): Promise<MenuItem[]> {
+  async findPublicTree(lang: Lang = 'en'): Promise<MenuItem[]> {
     const rows = await this.menuRepo.find({
       where: { isActive: true },
       order: { sortOrder: 'ASC', id: 'ASC' },

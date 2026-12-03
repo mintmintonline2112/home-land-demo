@@ -9,16 +9,18 @@ import { PageSections } from "@/app/(site)/_components/SectionRenderer";
 import { getCmsPage } from "@/app/(site)/_lib/cms";
 import { getFallbackPage } from "@/app/(site)/_lib/fallback";
 import { buildPageMetadata, resolveSiteSeo } from "@/app/(site)/_lib/seo";
+import { getSiteLang } from "@/app/(site)/_lib/site-lang";
 import { getSiteSettings } from "@/settings/site-settings";
 import { siteRoutes } from "@/config/routes";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [page, settings] = await Promise.all([
+  const [page, settings, lang] = await Promise.all([
     getCmsPage("home").then((cms) => cms ?? getFallbackPage("home")),
     getSiteSettings(),
+    getSiteLang(),
   ]);
   return buildPageMetadata({
-    title: page.metaTitle?.trim() || resolveSiteSeo(settings).title,
+    title: page.metaTitle?.trim() || resolveSiteSeo(settings, lang).title,
     absoluteTitle: true,
     description: page.metaDescription ?? page.lead,
     path: siteRoutes.home,

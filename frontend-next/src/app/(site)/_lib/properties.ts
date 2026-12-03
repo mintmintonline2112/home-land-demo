@@ -12,7 +12,7 @@ import type {
   PropertyFilters,
   PropertyPage,
 } from "@/types/property";
-import { toMediaUrl } from "./cms";
+import { toMediaUrl } from "./media-url";
 
 export const PROPERTIES_PER_PAGE = 12;
 
@@ -31,8 +31,9 @@ const EMPTY_PAGE: PropertyPage = {
 
 type ApiProperty = Omit<
   Property,
-  "description" | "featured" | "images" | "amenities" | "listedAt" | "neighborhood" | "typeLabel" | "listingId"
+  "description" | "descriptionVi" | "featured" | "images" | "amenities" | "listedAt" | "neighborhood" | "typeLabel" | "listingId"
 > & {
+  translations?: { vi?: { description?: unknown } } | null;
   description: string | null;
   isFeatured: boolean;
   amenities: string[] | null;
@@ -43,7 +44,15 @@ type ApiProperty = Omit<
   listingId: string | null;
 };
 
-function toProperty(item: ApiProperty): Property {
+function toParagraphs(text: unknown): string[] {
+  if (typeof text !== "string") return [];
+  return text
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+}
+
+function toProperty({ translations, ...item }: ApiProperty): Property {
   return {
     ...item,
     neighborhood: item.neighborhood ?? undefined,
@@ -54,10 +63,8 @@ function toProperty(item: ApiProperty): Property {
     baths: Number(item.baths),
     featured: Boolean(item.isFeatured),
     listedAt: item.listedAt ?? "",
-    description: (item.description ?? "")
-      .split(/\n{2,}/)
-      .map((paragraph) => paragraph.trim())
-      .filter(Boolean),
+    description: toParagraphs(item.description),
+    descriptionVi: toParagraphs(translations?.vi?.description),
     amenities: item.amenities ?? [],
     images: (item.images ?? [])
       .filter((image) => image.src)

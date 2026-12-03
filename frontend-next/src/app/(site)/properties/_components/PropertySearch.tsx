@@ -7,6 +7,7 @@
  * Lưu ý: bộ lọc được ghi lại lên URL bằng history.replaceState (không tải lại trang). Điểm bản đồ chỉ tải lại khi đổi bộ lọc,
  * trừ khi backend báo truncated (quá nhiều nhà) thì tải theo khung bản đồ mỗi lần di chuyển. Dưới 1024px bản đồ và danh sách
  * chuyển qua lại bằng nút nổi Map / List. Lọc giá Luxury (từ $5M) thì tiêu đề đổi thành "Luxury Homes".
+ * Chữ theo ngôn ngữ đang xem (useSiteMessages); URL ghi lại giữ tiền tố /vi khi đang xem tiếng Việt.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PropertyCard } from "@/app/(site)/_components/property/PropertyCard";
@@ -16,6 +17,9 @@ import {
   searchProperties,
   toPropertyQueryString,
 } from "@/app/(site)/_lib/properties";
+import { translateLabel } from "@/app/(site)/_lib/site-messages";
+import { useSiteLang, useSiteMessages } from "@/app/(site)/_components/i18n/SiteLangProvider";
+import { INTL_LOCALE, localizeHref } from "@/config/i18n";
 import { LUXURY_PRICE_RANGE, SORT_OPTIONS } from "@/config/property-search";
 import { siteRoutes } from "@/config/routes";
 import type { MapPoint, Property, PropertyFilters, PropertyPage } from "@/types/property";
@@ -46,16 +50,17 @@ function ResultPagination({
   totalPages: number;
   onPageChange: (page: number) => void;
 }) {
+  const messages = useSiteMessages();
   if (totalPages <= 1) return null;
   const buttonClass = "inline-flex h-10 min-w-10 items-center justify-center border px-3 text-sm font-semibold";
   return (
-    <nav className="mt-8 flex flex-wrap justify-center gap-1.5" aria-label="Pagination">
+    <nav className="mt-8 flex flex-wrap justify-center gap-1.5" aria-label={messages.common.pagination}>
       <button
         type="button"
         disabled={currentPage === 1}
         onClick={() => onPageChange(currentPage - 1)}
         className={cn(buttonClass, "border-line bg-paper text-navy-900 disabled:opacity-40")}
-        aria-label="Previous page"
+        aria-label={messages.common.previousPage}
       >
         ‹
       </button>
@@ -86,7 +91,7 @@ function ResultPagination({
         disabled={currentPage === totalPages}
         onClick={() => onPageChange(currentPage + 1)}
         className={cn(buttonClass, "border-line bg-paper text-navy-900 disabled:opacity-40")}
-        aria-label="Next page"
+        aria-label={messages.common.nextPage}
       >
         ›
       </button>
@@ -103,6 +108,8 @@ export function PropertySearch({
   initialFilters: PropertyFilters;
   initialResult: PropertyPage;
 }) {
+  const lang = useSiteLang();
+  const messages = useSiteMessages();
   const [filters, setFilters] = useState(initialFilters);
   const [result, setResult] = useState(initialResult);
   const [isLoading, setIsLoading] = useState(false);
@@ -143,7 +150,8 @@ export function PropertySearch({
 
   useEffect(() => {
     const query = toPropertyQueryString(filters);
-    window.history.replaceState(null, "", query ? `${siteRoutes.properties}?${query}` : siteRoutes.properties);
+    const listPath = localizeHref(siteRoutes.properties, lang);
+    window.history.replaceState(null, "", query ? `${listPath}?${query}` : listPath);
     if (isFirstListLoad.current) {
       isFirstListLoad.current = false;
       return;
@@ -160,7 +168,7 @@ export function PropertySearch({
     return () => {
       isCancelled = true;
     };
-  }, [filters]);
+  }, [filters, lang]);
 
   useEffect(() => {
     if (selectedId === null) {
@@ -245,7 +253,7 @@ export function PropertySearch({
               onChange={(event) => handleSearchOnMoveChange(event.target.checked)}
               className="accent-navy-800"
             />
-            Search as I move the map
+            {messages.propertySearch.searchOnMove}
           </label>
           {selectedId !== null ? (
             <MapPreviewCard property={selectedProperty} onClose={() => setSelectedId(null)} />
@@ -261,15 +269,15 @@ export function PropertySearch({
         >
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h1 className="mb-1 text-2xl font-bold text-navy-900">{filters.price === LUXURY_PRICE_RANGE ? "Luxury Homes" : title}</h1>
+              <h1 className="mb-1 text-2xl font-bold text-navy-900">{filters.price === LUXURY_PRICE_RANGE ? messages.propertySearch.luxuryHomes : title}</h1>
               <p className="m-0 text-sm text-ink-faint">
-                <strong className="text-navy-900">{total.toLocaleString("en-US")}</strong>{" "}
-                {total === 1 ? "home" : "homes"}
-                {filters.bounds ? " in this map area" : ""}
+                <strong className="text-navy-900">{total.toLocaleString(INTL_LOCALE[lang])}</strong>{" "}
+                {messages.propertySearch.homeCount(total)}
+                {filters.bounds ? messages.propertySearch.inThisMapArea : ""}
               </p>
             </div>
             <select
-              aria-label="Sort by"
+              aria-label={messages.propertySearch.sortBy}
               value={filters.sort ?? "newest"}
               onChange={(event) =>
                 setFilters((current) => ({
@@ -282,7 +290,7 @@ export function PropertySearch({
             >
               {SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {translateLabel(messages.search.sortOptions, option.value, option.label)}
                 </option>
               ))}
             </select>
@@ -307,12 +315,10 @@ export function PropertySearch({
             </div>
           ) : (
             <div className="border border-line bg-cream px-6 py-14 text-center">
-              <h2 className="mb-2 text-xl font-bold text-navy-900">No homes match your search</h2>
-              <p className="mb-6 text-sm text-ink-faint">
-                Try zooming out, moving the map, or changing your filters — or ask Sean about off-market listings.
-              </p>
+              <h2 className="mb-2 text-xl font-bold text-navy-900">{messages.propertySearch.noMatchTitle}</h2>
+              <p className="mb-6 text-sm text-ink-faint">{messages.propertySearch.noMatchBody}</p>
               <button type="button" onClick={handleReset} className="btn btn-ghost-dark">
-                Reset Search
+                {messages.propertySearch.resetSearch}
               </button>
             </div>
           )}
@@ -325,7 +331,7 @@ export function PropertySearch({
           onClick={() => setMobileView((view) => (view === "list" ? "map" : "list"))}
           className="btn btn-primary fixed bottom-5 left-1/2 z-50 -translate-x-1/2 shadow-float lg:hidden"
         >
-          {mobileView === "list" ? "Map" : "List"}
+          {mobileView === "list" ? messages.propertySearch.showMap : messages.propertySearch.showList}
         </button>
       </div>
     </section>

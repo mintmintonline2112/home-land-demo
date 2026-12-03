@@ -4,11 +4,13 @@
  * Bản đồ nhỏ ở mục "Location" của trang chi tiết nhà: một ghim navy tại toạ độ của nhà, có nút zoom; cuộn chuột không zoom
  * (tránh kẹt trang khi cuộn) — giữ Ctrl / ⌘ để zoom.
  * Dùng bởi: app/(site)/properties/[slug]/page.tsx.
- * Lưu ý: MapLibre nạp động trong useEffect (không chạy phía server); cấu hình nền / màu ở src/config/map.ts.
+ * Lưu ý: MapLibre nạp động trong useEffect (không chạy phía server). Tên địa danh theo ngôn ngữ đang xem, Hoàng Sa / Trường Sa ghi thuộc Việt Nam (map-labels.ts); cấu hình nền / màu ở src/config/map.ts.
  */
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
+import { useSiteLang } from "@/app/(site)/_components/i18n/SiteLangProvider";
+import { localizeMapLabels } from "@/app/(site)/_lib/map-labels";
 import { MAP_COLORS, MAP_STYLE_URL } from "@/config/map";
 
 const LOCATION_ZOOM = 14;
@@ -23,6 +25,7 @@ function createPinElement(): HTMLElement {
 
 export function LocationMap({ latitude, longitude, label }: { latitude: number; longitude: number; label: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const lang = useSiteLang();
 
   useEffect(() => {
     let isDisposed = false;
@@ -39,13 +42,16 @@ export function LocationMap({ latitude, longitude, label }: { latitude: number; 
         dragRotate: false,
       });
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+      map.on("load", () => {
+        if (map) localizeMapLabels(map, lang);
+      });
       new maplibregl.Marker({ element: createPinElement(), anchor: "bottom" }).setLngLat([longitude, latitude]).addTo(map);
     });
     return () => {
       isDisposed = true;
       map?.remove();
     };
-  }, [latitude, longitude]);
+  }, [latitude, longitude, lang]);
 
   return <div ref={containerRef} role="img" aria-label={label} className="aspect-[16/7] w-full bg-cream" />;
 }

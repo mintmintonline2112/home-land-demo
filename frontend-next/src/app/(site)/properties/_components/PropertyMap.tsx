@@ -4,7 +4,7 @@
  * Bản đồ tìm nhà kiểu Zillow (MapLibre): gộp nhà thành cụm có số khi zoom xa, ghim giá ($1.3M) khi zoom gần; bấm cụm để zoom vào,
  * bấm ghim để xem thẻ nhà; kéo / zoom thì báo khung đang xem để danh sách lọc theo.
  * Dùng bởi: properties/_components/PropertySearch.tsx.
- * Lưu ý: MapLibre nạp động trong useEffect (không chạy phía server). Chỉ lần di chuyển do người dùng (có originalEvent) mới gọi
+ * Lưu ý: MapLibre nạp động trong useEffect (không chạy phía server). Tên địa danh theo ngôn ngữ đang xem, Hoàng Sa / Trường Sa ghi thuộc Việt Nam (map-labels.ts). Chỉ lần di chuyển do người dùng (có originalEvent) mới gọi
  * onBoundsChange — fitBounds tự động không làm danh sách lọc lại. Ghim đang chọn / đang rê chuột vẽ ở lớp riêng (ACTIVE_PIN_LAYER) để
  * nổi lên trên. fitKey đổi thì bản đồ tự canh khung vừa các điểm mới. Cấu hình nền / màu ở src/config/map.ts.
  * CSS của MapLibre không nằm trong layer nên đè class Tailwind trên chính thẻ bản đồ (.maplibregl-map ép position: relative) —
@@ -14,6 +14,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import { formatShortPrice } from "@/app/(site)/_lib/property-format";
+import { useSiteLang } from "@/app/(site)/_components/i18n/SiteLangProvider";
+import { localizeMapLabels } from "@/app/(site)/_lib/map-labels";
 import { CALIFORNIA_BOUNDS, MAP_COLORS, MAP_FONT, MAP_STYLE_URL } from "@/config/map";
 import type { MapPoint } from "@/types/property";
 
@@ -193,6 +195,7 @@ export function PropertyMap({
   const onSelectRef = useRef(onSelect);
   const fittedKeyRef = useRef(initialBounds ? fitKey : -1);
   const [isReady, setIsReady] = useState(false);
+  const lang = useSiteLang();
 
   pointsRef.current = points;
   onBoundsChangeRef.current = onBoundsChange;
@@ -218,6 +221,7 @@ export function PropertyMap({
 
       map.on("load", () => {
         if (!map) return;
+        localizeMapLabels(map, lang);
         addPinImages(map);
         addPropertyLayers(map, pointsRef.current);
         setIsReady(true);
@@ -267,7 +271,7 @@ export function PropertyMap({
       map?.remove();
       mapRef.current = null;
     };
-  }, [initialBounds]);
+  }, [initialBounds, lang]);
 
   useEffect(() => {
     const map = mapRef.current;

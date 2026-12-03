@@ -3,18 +3,23 @@
  * Dùng bởi: Next.js App Router (route /news/[slug]).
  * Lưu ý: nội dung qua sanitizeRichText trước khi render. COVER_FRAME giữ móc `photo-frame` (hiệu ứng cuộn của
  * SiteEffects.tsx) nhưng không có hiệu ứng rê chuột như PHOTO_FRAME. Phút đọc tính 200 từ / phút, tối thiểu 1.
+ * Bài đọc theo ngôn ngữ của URL (/vi/news/<slug>/ lấy bản dịch tiếng Việt, ô chưa dịch giữ tiếng Anh).
  */
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SiteLink } from "@/app/(site)/_components/i18n/SiteLink";
 import {
   DemoBadge,
   CtaBand,
   SECTION_NOTE,
   SECTION_PHOTO,
 } from "@/app/(site)/_components/ui";
-import { getBlogPost, toMediaUrl } from "@/app/(site)/_lib/cms";
+import { getBlogPost, hasVietnameseTranslation } from "@/app/(site)/_lib/cms";
+import { toMediaUrl } from "@/app/(site)/_lib/media-url";
 import { buildPageMetadata } from "@/app/(site)/_lib/seo";
+import { getSiteLang } from "@/app/(site)/_lib/site-lang";
+import { siteMessagesOf } from "@/app/(site)/_lib/site-messages";
+import { INTL_LOCALE, type Lang } from "@/config/i18n";
 import { sanitizeRichText } from "@/app/(site)/_lib/sanitize";
 import { getSiteSettings, POST_TITLE_DEFAULT, resolveContact } from "@/settings/site-settings";
 import { siteRoutes } from "@/config/routes";
@@ -26,8 +31,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const post = await getBlogPost(slug);
-  if (!post) return { title: "Article not found", robots: { index: false } };
+  const [post, lang] = await Promise.all([getBlogPost(slug), getSiteLang()]);
+  if (!post) return { title: siteMessagesOf(lang).news.articleNotFound, robots: { index: false } };
   return buildPageMetadata({
     title: post.metaTitle ?? post.title,
     description: post.metaDescription ?? post.excerpt,
@@ -37,12 +42,13 @@ export async function generateMetadata({
     type: "article",
     publishedTime: post.publishedAt,
     modifiedTime: post.updatedAt,
+    noIndex: lang === "vi" && !hasVietnameseTranslation(post),
   });
 }
 
-function formatDate(value: string | null): string {
+function formatDate(value: string | null, lang: Lang): string {
   if (!value) return "";
-  return new Date(value).toLocaleDateString("en-US", {
+  return new Date(value).toLocaleDateString(INTL_LOCALE[lang], {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -66,11 +72,13 @@ export default async function NewsDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [post, settings] = await Promise.all([
+  const [post, settings, lang] = await Promise.all([
     getBlogPost(slug),
     getSiteSettings(),
+    getSiteLang(),
   ]);
   if (!post) notFound();
+  const messages = siteMessagesOf(lang);
 
   const cover = toMediaUrl(post.coverImagePath);
   const titleSize =
@@ -85,28 +93,28 @@ export default async function NewsDetailPage({
           <div className="reveal mb-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs tracking-md text-ink-faint uppercase">
             <DemoBadge />
             {post.category ? (
-              <Link
+              <SiteLink
                 href={siteRoutes.newsFiltered({
                   category: post.category.slug,
                 })}
                 className="border border-navy-700 px-3 py-1 font-semibold text-navy-700 no-underline transition-colors duration-200 ease-brand hover:bg-navy-700 hover:text-light"
               >
                 {post.category.name}
-              </Link>
+              </SiteLink>
             ) : null}
             {settings.showPostMeta !== false ? (
               <span className="whitespace-nowrap">
                 {post.publishedAt ? (
                   <>
                     <time dateTime={post.publishedAt}>
-                      {formatDate(post.publishedAt)}
+                      {formatDate(post.publishedAt, lang)}
                     </time>
                     <span aria-hidden="true" className="mx-2">
                       ·
                     </span>
                   </>
                 ) : null}
-                {countReadingMinutes(post.content)} min read
+                {messages.news.minRead(countReadingMinutes(post.content))}
               </span>
             ) : null}
           </div>
@@ -125,7 +133,7 @@ export default async function NewsDetailPage({
             </p>
           ) : null}
           <p className="reveal mt-5 mb-0 text-sm text-ink-faint">
-            By {resolveContact(settings).name}
+            {messages.common.byAuthor(resolveContact(settings).name)}
           </p>
         </div>
       </header>
@@ -153,21 +161,21 @@ export default async function NewsDetailPage({
           />
 
           <p className={cn(SECTION_NOTE, "reveal")}>
-            <Link href={siteRoutes.news}>← Back to Market Updates &amp; Guides</Link>
+            <SiteLink href={siteRoutes.news}>{messages.news.backToNews}</SiteLink>
           </p>
         </div>
       </section>
 
       <CtaBand
-        title="Have Questions About Your Next Move?"
-        text="Sean is happy to talk through your plans — buying, selling, or relocating to California."
+        title={messages.news.postCtaTitle}
+        text={messages.news.postCtaText}
       >
-        <Link href={siteRoutes.contact} className="btn btn-light">
-          Schedule Consultation
-        </Link>
-        <Link href={siteRoutes.news} className="btn btn-ghost">
-          More Articles
-        </Link>
+        <SiteLink href={siteRoutes.contact} className="btn btn-light">
+          {messages.common.scheduleConsultation}
+        </SiteLink>
+        <SiteLink href={siteRoutes.news} className="btn btn-ghost">
+          {messages.news.moreArticles}
+        </SiteLink>
       </CtaBand>
     </>
   );

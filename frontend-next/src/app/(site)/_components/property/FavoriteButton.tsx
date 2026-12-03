@@ -3,10 +3,11 @@
 /**
  * Nút trái tim "lưu nhà yêu thích" trên thẻ nhà; danh sách đã lưu giữ trong localStorage của trình duyệt.
  * Dùng bởi: property/PropertyCard.tsx.
- * Lưu ý: chưa có tài khoản khách nên chỉ lưu trên máy người xem (key FAVORITES_STORAGE_KEY); nhãn trợ năng tiếng Anh cố định vì site chỉ có tiếng Anh.
+ * Lưu ý: chưa có tài khoản khách nên chỉ lưu trên máy người xem (key FAVORITES_STORAGE_KEY); nhãn trợ năng theo ngôn ngữ đang xem.
  */
 import { useEffect, useState } from "react";
 import { cn } from "@/utils/cn";
+import { useSiteMessages } from "../i18n/SiteLangProvider";
 
 const FAVORITES_STORAGE_KEY = "seantruongre_favorites";
 
@@ -20,6 +21,7 @@ function readFavorites(): string[] {
 }
 
 export function FavoriteButton({ slug, className }: { slug: string; className?: string }) {
+  const messages = useSiteMessages();
   const [isSaved, setIsSaved] = useState(false);
 
   useEffect(() => {
@@ -42,7 +44,7 @@ export function FavoriteButton({ slug, className }: { slug: string; className?: 
       type="button"
       onClick={handleToggle}
       aria-pressed={isSaved}
-      aria-label={isSaved ? "Remove from favorites" : "Save to favorites"}
+      aria-label={isSaved ? messages.property.removeFavorite : messages.property.saveFavorite}
       className={cn(
         "grid h-10 w-10 place-items-center border-0 bg-paper text-navy-800 transition-colors duration-200 ease-brand hover:bg-navy-800 hover:text-light",
         isSaved && "bg-navy-800 text-light",

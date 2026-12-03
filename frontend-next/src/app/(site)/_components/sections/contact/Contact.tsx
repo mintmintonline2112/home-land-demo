@@ -5,10 +5,14 @@
  * Lưu ý: CMS đọc heading (tiêu đề khung form), content (câu mở đầu form), metadata.labelOffice, labelPhone, labelEmail, labelHours, phoneNote,
  * topics [{label, value}] (ô "I'm Interested In"; value khớp ?topic= trên URL), messagePlaceholder, submitLabel, background.
  * Văn phòng / điện thoại / email / giờ / bản đồ lấy từ Admin → Trang Liên hệ (resolveContact), trống thì dùng config/contact.ts.
+ * Bản tiếng Việt: nhãn / chủ đề lấy bản dịch của section; giờ làm việc mặc định (chưa sửa trong Admin) dùng câu tiếng Việt.
  * lint-sections-ignore R2: tiêu đề là tiêu đề của khung form ở cột phải, không phải đầu khối căn giữa của Head.
  */
 import { Suspense, type ReactNode } from "react";
 import { CARD } from "@/app/(site)/_components/ui";
+import { getSiteLang } from "@/app/(site)/_lib/site-lang";
+import { siteMessagesOf } from "@/app/(site)/_lib/site-messages";
+import { SITE_CONTACT } from "@/config/contact";
 import { getSiteSettings, resolveContact } from "@/settings/site-settings";
 import { cn } from "@/utils/cn";
 import {
@@ -39,7 +43,10 @@ function InfoCard({ icon, label, children }: { icon: string; label?: string; chi
 }
 
 export async function Contact({ section, index = 0 }: SectionProps) {
-  const contact = resolveContact(await getSiteSettings());
+  const [settings, lang] = await Promise.all([getSiteSettings(), getSiteLang()]);
+  const contact = resolveContact(settings);
+  const hours =
+    lang !== "en" && contact.hours === SITE_CONTACT.hours ? siteMessagesOf(lang).contactPage.defaultHours : contact.hours;
   const topics = itemsOf(section, "topics").filter((topic) => topic.label);
   const phoneNote = textOf(section, "phoneNote");
   const id = anchorIdOf(section, "contact");
@@ -85,10 +92,10 @@ export async function Contact({ section, index = 0 }: SectionProps) {
               </a>
             </p>
           </InfoCard>
-          {contact.hours ? (
+          {hours ? (
             <InfoCard icon="clock" label={textOf(section, "labelHours")}>
               <p className={INFO_LINE}>
-                {contact.hours.split(" · ").map((line) => (
+                {hours.split(" · ").map((line) => (
                   <span key={line} className="block">
                     {line}
                   </span>

@@ -37,14 +37,14 @@ export class ClientBlogPostsService extends BaseService<BlogPost, number> {
 
   static localizePost<T extends BlogPost | null>(post: T, lang: Lang): T {
     if (!post) return post;
-    const localized = lang === 'vi' ? post : applyTranslations(post, lang);
+    const localized = applyTranslations(post, lang);
     return {
       ...localized,
       category: ClientBlogPostsService.toPublicCategory(post.category, lang),
     } as T;
   }
 
-  async findActiveCategories(lang: Lang = 'vi'): Promise<BlogCategory[]> {
+  async findActiveCategories(lang: Lang = 'en'): Promise<BlogCategory[]> {
     const categories = await this.categoryRepo.find({
       where: { isActive: true },
       order: { sortOrder: 'ASC', id: 'ASC' },
@@ -65,7 +65,7 @@ export class ClientBlogPostsService extends BaseService<BlogPost, number> {
 
   async findPublishedBySlug(
     slug: string,
-    lang: Lang = 'vi',
+    lang: Lang = 'en',
   ): Promise<BlogPost | null> {
     const post = await this.postRepo.findOne({
       where: {

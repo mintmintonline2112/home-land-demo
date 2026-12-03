@@ -1,12 +1,16 @@
 /**
- * Đọc nội dung CMS public từ backend (trang, bài viết, danh mục) và đổi đường dẫn media thành URL tuyệt đối.
+ * Đọc nội dung CMS public từ backend (trang, bài viết, danh mục) theo ngôn ngữ của request.
  * Dùng bởi: các page.tsx và layout.tsx trong app/(site), SectionRenderer, sections/_shared, src/app/sitemap.ts.
  * Lưu ý: dữ liệu cache 60 giây theo tag ("pages", "blog-posts"); lỗi API thì trả null / [] để trang tự dùng bản dự phòng.
- * Ảnh /images/... là file tĩnh của frontend, còn lại (uploads/...) trỏ về backend.
+ * Mọi hàm đọc theo ngôn ngữ của request (getSiteLang); sitemap.ts chạy ngoài request nên phải truyền lang tường minh.
+ * Tiếng Việt gửi ?lang=vi, backend gộp bản dịch (ô chưa dịch giữ tiếng Anh). hasVietnameseTranslation cho biết bài / trang đã có bản dịch
+ * chưa: chưa có thì bản /vi đặt noindex và không vào sitemap, tránh Google coi là nội dung trùng.
+ * Chỉ dùng phía server (đọc header ngôn ngữ); client cần URL ảnh thì dùng media-url.ts.
  */
 import { ApiError, apiFetch } from "@/api/api-fetch";
-import { env } from "@/config/env";
-import type { BlogCategory, BlogPost, CmsPage, Paginated } from "@/types/cms";
+import { DEFAULT_LANG, type Lang } from "@/config/i18n";
+import type { BlogCategory, BlogPost, CmsPage, Paginated, Translations } from "@/types/cms";
+import { getSiteLang } from "./site-lang";
 
 const CMS_REVALIDATE_SECONDS = 60;
 
@@ -26,10 +30,16 @@ export type BlogPostQuery = {
   categoryId?: number;
 };
 
-export async function getCmsPage(slug: string): Promise<CmsPage | null> {
+async function withLang(path: string, lang?: Lang): Promise<string> {
+  const resolvedLang = lang ?? (await getSiteLang());
+  if (resolvedLang === DEFAULT_LANG) return path;
+  return `${path}${path.includes("?") ? "&" : "?"}lang=${resolvedLang}`;
+}
+
+export async function getCmsPage(slug: string, lang?: Lang): Promise<CmsPage | null> {
   try {
     return await apiFetch<CmsPage | null>(
-      `client/pages/${encodeURIComponent(slug)}`,
+      await withLang(`client/pages/${encodeURIComponent(slug)}`, lang),
       buildCmsRequestInit("pages"),
     );
   } catch (error) {
@@ -40,6 +50,7 @@ export async function getCmsPage(slug: string): Promise<CmsPage | null> {
 
 export async function getBlogPosts(
   query: BlogPostQuery = {},
+  lang?: Lang,
 ): Promise<Paginated<BlogPost> | null> {
   const params = new URLSearchParams({
     page: String(query.page ?? 1),
@@ -51,7 +62,7 @@ export async function getBlogPosts(
 
   try {
     return await apiFetch<Paginated<BlogPost>>(
-      `client/blog-posts?${params.toString()}`,
+      await withLang(`client/blog-posts?${params.toString()}`, lang),
       buildCmsRequestInit("blog-posts"),
     );
   } catch {
@@ -59,10 +70,10 @@ export async function getBlogPosts(
   }
 }
 
-export async function getBlogPost(slug: string): Promise<BlogPost | null> {
+export async function getBlogPost(slug: string, lang?: Lang): Promise<BlogPost | null> {
   try {
     return await apiFetch<BlogPost | null>(
-      `client/blog-posts/slug/${encodeURIComponent(slug)}`,
+      await withLang(`client/blog-posts/slug/${encodeURIComponent(slug)}`, lang),
       buildCmsRequestInit("blog-posts"),
     );
   } catch (error) {
@@ -71,10 +82,10 @@ export async function getBlogPost(slug: string): Promise<BlogPost | null> {
   }
 }
 
-export async function getBlogCategories(): Promise<BlogCategory[]> {
+export async function getBlogCategories(lang?: Lang): Promise<BlogCategory[]> {
   try {
     return await apiFetch<BlogCategory[]>(
-      "client/blog-categories",
+      await withLang("client/blog-categories", lang),
       buildCmsRequestInit("blog-posts"),
     );
   } catch {
@@ -82,16 +93,9 @@ export async function getBlogCategories(): Promise<BlogCategory[]> {
   }
 }
 
-export function toMediaUrl(path: string | null | undefined): string | null {
-  if (!path) return null;
-  if (/^https?:\/\//.test(path)) return path;
-  const apiOrigin = env.publicApiUrl.replace(/\/api$/, "");
-  return `${apiOrigin}${path.startsWith("/") ? "" : "/"}${path}`;
-}
-
-export function toHeroImageUrl(path: string | null | undefined): string | null {
-  if (!path) return null;
-  return path.startsWith("/images/") ? path : toMediaUrl(path);
+export function hasVietnameseTranslation(entity: { translations?: Translations } | null | undefined): boolean {
+  const vietnamese = entity?.translations?.vi;
+  return Boolean(vietnamese && Object.keys(vietnamese).length > 0);
 }
 
 export function buildSectionMap(page: CmsPage | null) {

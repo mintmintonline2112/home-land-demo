@@ -4,7 +4,7 @@
  * Lưu ý: nội dung là HTML từ CMS nên dùng class `.post-content` (styles/components.css), không đặt được class Tailwind vào từng thẻ.
  */
 import { PHOTO_FRAME, SECTION_PHOTO } from "@/app/(site)/_components/ui";
-import { toMediaUrl } from "@/app/(site)/_lib/cms";
+import { toMediaUrl } from "@/app/(site)/_lib/media-url";
 import { sanitizeRichText } from "@/app/(site)/_lib/sanitize";
 import { cn } from "@/utils/cn";
 import { Head, Shell, anchorIdOf, type SectionProps, alternatingTone } from "../_shared";

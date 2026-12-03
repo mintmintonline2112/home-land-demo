@@ -4,7 +4,7 @@
  * Lưu ý: section chỉ đọc metadata qua các hàm ở đây, không đọc `section.metadata.x` trực tiếp (lint:sections S6).
  * `section` có thể thiếu (trang dựng tay) nên mọi hàm đều chịu null; item là chuỗi (dữ liệu cũ) được nâng thành {title,label}.
  */
-import { toMediaUrl } from "@/app/(site)/_lib/cms";
+import { toMediaUrl } from "@/app/(site)/_lib/media-url";
 import { sanitizeRichText } from "@/app/(site)/_lib/sanitize";
 import type { PageSection } from "@/types/cms";
 

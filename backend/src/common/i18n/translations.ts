@@ -1,8 +1,9 @@
 /**
  * Đa ngôn ngữ: gộp cột JSON `translations` (vd { vi: { title, metadata } }) đè lên bản gốc tiếng Anh khi client gửi `?lang=`.
  * Dùng bởi: modules/client (pages, blog-posts, blog-categories), client-menu / client-settings controller, menu-items.service, translations.decorator.ts.
- * Lưu ý: chỉ đè field có giá trị khác rỗng (thiếu thì giữ tiếng Anh); `metadata` gộp thêm một cấp, mảng thay cả mảng,
- * riêng key `_component` và `layout` không bao giờ lấy từ bản dịch. Trả bản sao, không xoá `translations` gốc.
+ * Lưu ý: chỉ đè field có giá trị khác rỗng (thiếu thì giữ tiếng Anh); `metadata` gộp thêm một cấp. Mảng object (items, stats, topics…)
+ * gộp theo vị trí: phần tử bản dịch thứ i chỉ đè chữ lên phần tử gốc thứ i, nên icon / ảnh / link / số phần tử luôn theo bản gốc;
+ * mảng chuỗi (highlights) thì thay cả mảng. Key `_component` và `layout` không bao giờ lấy từ bản dịch. Trả bản sao, không xoá `translations` gốc.
  */
 export const SUPPORTED_LANGS = ['en', 'vi'] as const;
 export type Lang = (typeof SUPPORTED_LANGS)[number];
@@ -29,6 +30,29 @@ function hasValue(value: unknown): boolean {
   return true;
 }
 
+function overlayFilledFields(
+  base: Record<string, unknown>,
+  translated: Record<string, unknown>,
+): Record<string, unknown> {
+  const merged = { ...base };
+  for (const [key, value] of Object.entries(translated)) {
+    if (hasValue(value)) merged[key] = value;
+  }
+  return merged;
+}
+
+function mergeTranslatedValue(base: unknown, translated: unknown): unknown {
+  const isObjectList = (value: unknown): value is unknown[] =>
+    Array.isArray(value) && value.length > 0 && value.every(isObject);
+  if (!isObjectList(base) || !isObjectList(translated)) return translated;
+  return base.map((baseItem, index) => {
+    const translatedItem = translated[index];
+    return isObject(translatedItem)
+      ? overlayFilledFields(baseItem as Record<string, unknown>, translatedItem)
+      : baseItem;
+  });
+}
+
 export function mergeMetadataTranslation(
   base: unknown,
   translated: unknown,
@@ -37,7 +61,7 @@ export function mergeMetadataTranslation(
   const merged: Record<string, unknown> = isObject(base) ? { ...base } : {};
   for (const [key, value] of Object.entries(translated)) {
     if (STRUCTURAL_META_KEYS.includes(key) || !hasValue(value)) continue;
-    merged[key] = value;
+    merged[key] = mergeTranslatedValue(merged[key], value);
   }
   return merged;
 }
