@@ -2,7 +2,7 @@
  * API public GET /client/settings: trả cấu hình website đã ghép bản dịch theo ?lang, có cache.
  * Dùng bởi: settings.module.ts; site đọc qua frontend-next/src/settings/site-settings.ts.
  * Lưu ý: ?lang=zh thì translations.zh.* (siteTitle, siteDescription...) đè lên giá trị gốc; bản thân
- * `translations` vẫn được trả về để admin đọc.
+ * `translations` vẫn được trả về để admin đọc. Key indexNow (mã khoá + kết quả gửi, do IndexNowService ghi) không trả ra ngoài.
  */
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
@@ -26,6 +26,7 @@ export class ClientSettingsController {
     const lang = normalizeLang(langRaw);
     return this.cache.wrap(CACHE_NS.settings, `all:${lang}`, async () => {
       const allSettings = await this.settingsService.getAll();
+      delete allSettings.indexNow;
       return applyTranslations(allSettings as { translations?: unknown }, lang);
     });
   }

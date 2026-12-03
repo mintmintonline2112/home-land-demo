@@ -12,9 +12,10 @@ import { PageSectionsController } from './page-sections.controller';
 import { SectionDefinitionsController } from './section-definitions.controller';
 import { PagesService } from './pages.service';
 import { PageSectionsService } from './page-sections.service';
+import { IndexNowModule } from '../seo/index-now.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Page, PageSection, SectionDefinition])],
+  imports: [TypeOrmModule.forFeature([Page, PageSection, SectionDefinition]), IndexNowModule],
   controllers: [
     PagesController,
     PageSectionsController,

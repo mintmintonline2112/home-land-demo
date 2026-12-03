@@ -18,6 +18,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { MenuItemsModule } from './menu-items/menu-items.module';
 import { SettingsModule } from './settings/settings.module';
 import { PropertiesModule } from './properties/properties.module';
+import { SeoModule } from './seo/seo.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { PropertiesModule } from './properties/properties.module';
     MenuItemsModule,
     SettingsModule,
     PropertiesModule,
+    SeoModule,
   ],
   exports: [
     AuthModule,

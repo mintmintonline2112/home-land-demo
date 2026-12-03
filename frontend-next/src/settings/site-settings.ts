@@ -34,6 +34,7 @@ export interface SiteSettings {
   >;
   socialLinks?: SocialLinks;
   contactPage?: import("@/settings/contact-page").ContactPageConfig | null;
+  trackingCodes?: Partial<import("@/settings/tracking-codes").TrackingCodes> | null;
 }
 
 export type SocialKey = "facebook" | "youtube" | "instagram" | "tiktok";

@@ -4,6 +4,8 @@
  * Lưu ý: kiểm tra hết payload rồi mới ghi để không lưu dở; giá trị null = xoá key. brandColors được chèn thẳng
  * vào <style> của site nên chỉ nhận đúng 4 key, mã #RRGGBB. DEFAULT_SETTINGS trả về khi DB chưa có key
  * (không có logo mặc định: website tự vẽ logo chữ khi logoUrl trống). LEGACY_SETTING_KEYS giữ để form settings gửi null xoá dữ liệu cũ.
+ * trackingCodes (Admin → Mã theo dõi) được chèn thẳng vào <head> / <body> của site nên kiểm chặt: ID đúng định dạng, mã HTML tối đa 20 KB;
+ * luật khớp frontend-next/src/settings/tracking-codes.ts. Key indexNow do IndexNowService tự ghi, không nhận qua API này.
  */
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -31,6 +33,7 @@ const CURRENT_SETTING_KEYS = [
   'socialLinks',
   'contactPage',
   'contactInfo',
+  'trackingCodes',
 ];
 
 const LEGACY_SETTING_KEYS = ['colorsDark', 'colorsLight', 'postTitleSize'];
@@ -61,6 +64,47 @@ function assertValidBrandColors(value: unknown): void {
   }
 }
 
+const TRACKING_ID_RULES: Record<string, { pattern: RegExp; max: number }> = {
+  googleSiteVerification: { pattern: /^[A-Za-z0-9_=-]+$/, max: 128 },
+  bingSiteVerification: { pattern: /^[A-Za-z0-9]+$/, max: 64 },
+  yandexVerification: { pattern: /^[A-Za-z0-9]+$/, max: 64 },
+  facebookDomainVerification: { pattern: /^[A-Za-z0-9]+$/, max: 64 },
+  gtmId: { pattern: /^GTM-[A-Z0-9]+$/, max: 20 },
+  ga4Id: { pattern: /^G-[A-Z0-9]+$/, max: 20 },
+  facebookPixelId: { pattern: /^[0-9]+$/, max: 32 },
+};
+const TRACKING_SNIPPET_KEYS = new Set(['headCode', 'bodyStartCode', 'bodyEndCode']);
+const TRACKING_SNIPPET_MAX = 20 * 1024;
+
+function assertValidTrackingCodes(value: unknown): void {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new BadRequestException('trackingCodes must be an object');
+  }
+  for (const [field, raw] of Object.entries(value)) {
+    if (field === 'enabled') {
+      if (typeof raw !== 'boolean') throw new BadRequestException('trackingCodes.enabled must be a boolean');
+      continue;
+    }
+    const rule = TRACKING_ID_RULES[field];
+    if (rule) {
+      if (raw === '' || raw === null || raw === undefined) continue;
+      if (typeof raw !== 'string' || raw.length > rule.max || !rule.pattern.test(raw)) {
+        throw new BadRequestException(`trackingCodes.${field} is not a valid ID (max ${rule.max} chars, format ${rule.pattern})`);
+      }
+      continue;
+    }
+    if (TRACKING_SNIPPET_KEYS.has(field)) {
+      if (raw === null || raw === undefined) continue;
+      if (typeof raw !== 'string') throw new BadRequestException(`trackingCodes.${field} must be a string`);
+      if (raw.length > TRACKING_SNIPPET_MAX) {
+        throw new BadRequestException(`trackingCodes.${field} exceeds ${TRACKING_SNIPPET_MAX / 1024} KB`);
+      }
+      continue;
+    }
+    throw new BadRequestException(`Unknown trackingCodes field: ${field}`);
+  }
+}
+
 @Injectable()
 export class SettingsService {
   constructor(
@@ -88,6 +132,8 @@ export class SettingsService {
       }
       if (key === 'brandColors' && value !== null)
         assertValidBrandColors(value);
+      if (key === 'trackingCodes' && value !== null)
+        assertValidTrackingCodes(value);
     }
 
     for (const [key, value] of Object.entries(values)) {

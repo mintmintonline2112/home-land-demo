@@ -4,12 +4,14 @@
  * Lưu ý: font, logo, màu thương hiệu, favicon, SEO, hạn chế sao chép đều đọc từ Admin → Cài đặt; ô trống thì
  * giữ mặc định. Logo /images/... là file tĩnh, ảnh Thư viện (/uploads/...) đi qua toMediaUrl. Site không khai noindex.
  * Ngôn ngữ (en / vi) đọc từ URL qua getSiteLang, truyền xuống client bằng SiteLangProvider; menu đọc bản dịch theo ngôn ngữ đó.
+ * Mã theo dõi (Admin → Mã theo dõi): thẻ xác minh qua Metadata `verification`, GTM / GA4 / Pixel / mã tuỳ chỉnh qua TrackingCodes.tsx.
  */
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Footer } from "@/app/(site)/_components/layout/Footer";
 import { Header } from "@/app/(site)/_components/layout/Header";
 import { CopyGuard } from "@/app/(site)/_components/layout/CopyGuard";
+import { TrackingCodes } from "@/app/(site)/_components/layout/TrackingCodes";
 import { SiteEffects } from "@/app/(site)/_components/layout/SiteEffects";
 import { SiteLangProvider } from "@/app/(site)/_components/i18n/SiteLangProvider";
 import { getSiteLang } from "@/app/(site)/_lib/site-lang";
@@ -21,8 +23,22 @@ import {
   FONT_STACKS,
   getSiteSettings,
   resolveContact,
+  type SiteSettings,
 } from "@/settings/site-settings";
+import { normalizeTrackingCodes } from "@/settings/tracking-codes";
 import { DEFAULT_OG_IMAGE, resolveSiteSeo } from "@/app/(site)/_lib/seo";
+
+function buildVerificationMetadata(settings: SiteSettings): Metadata["verification"] {
+  const codes = normalizeTrackingCodes(settings.trackingCodes);
+  const otherVerifications: Record<string, string> = {};
+  if (codes.bingSiteVerification) otherVerifications["msvalidate.01"] = codes.bingSiteVerification;
+  if (codes.facebookDomainVerification) otherVerifications["facebook-domain-verification"] = codes.facebookDomainVerification;
+  const verification: NonNullable<Metadata["verification"]> = {};
+  if (codes.googleSiteVerification) verification.google = codes.googleSiteVerification;
+  if (codes.yandexVerification) verification.yandex = codes.yandexVerification;
+  if (Object.keys(otherVerifications).length) verification.other = otherVerifications;
+  return Object.keys(verification).length ? verification : undefined;
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const [settings, lang] = await Promise.all([getSiteSettings(), getSiteLang()]);
@@ -47,6 +63,7 @@ export async function generateMetadata(): Promise<Metadata> {
       images: [image],
     },
     robots: { index: true, follow: true },
+    verification: buildVerificationMetadata(settings),
   };
 }
 
@@ -72,6 +89,8 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
 
   return (
     <SiteLangProvider lang={lang}>
+      <TrackingCodes codes={settings.trackingCodes} slot="body-start" />
+      <TrackingCodes codes={settings.trackingCodes} slot="head" />
       {fontStack ? (
         <style>{`:root { --font-main: ${fontStack}; }`}</style>
       ) : null}
@@ -86,6 +105,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
         footerText={(lang === "vi" ? settings.translations?.vi?.footerText : settings.footerText) ?? null}
         social={settings.socialLinks}
       />
+      <TrackingCodes codes={settings.trackingCodes} slot="body-end" />
     </SiteLangProvider>
   );
 }

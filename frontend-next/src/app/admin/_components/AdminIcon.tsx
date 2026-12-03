@@ -23,7 +23,9 @@ export type AdminIconName =
   | 'external'
   | 'chevron'
   | 'search'
-  | 'refresh';
+  | 'refresh'
+  | 'sitemap'
+  | 'code';
 
 const ICON_SHAPES: Record<AdminIconName, ReactNode> = {
   property: <><path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 21v-7h6v7"/></>,
@@ -45,6 +47,8 @@ const ICON_SHAPES: Record<AdminIconName, ReactNode> = {
   chevron: <path d="m9 18 6-6-6-6"/>,
   search: <><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></>,
   refresh: <><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></>,
+  sitemap: <><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></>,
+  code: <><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></>,
 };
 
 export function AdminIcon({

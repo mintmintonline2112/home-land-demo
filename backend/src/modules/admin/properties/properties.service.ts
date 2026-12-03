@@ -7,6 +7,7 @@
  * geocoding không tìm thấy địa chỉ thì các tin ngoài Zillow có thể dùng tâm thành phố. Nhà thiếu toạ độ
  * (vd nhập từ crawl) được bổ sung qua fillMissingCoordinates, chạy nền mỗi lần API khởi động; nhà không có toạ độ thì không hiện ghim.
  * Thành phố thuộc Orange County / Bay Area (property-regions.ts) thì Vùng tự đặt theo thành phố khi lưu, bỏ qua Vùng gửi lên.
+ * Lưu / ẩn / hiện xong thì báo IndexNow (Bing) URL của nhà (IndexNowService).
  */
 import { Injectable, Logger, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -20,6 +21,7 @@ import { cityCenterOf } from './california-places';
 import { findRegionOfCity } from './property-regions';
 import { PropertyGeocoderService, type GeocodableAddress } from './property-geocoder.service';
 import type { PropertySearch, PropertySort } from './property-search';
+import { IndexNowService } from '../seo/index-now.service';
 
 export type MapPoint = { id: number; latitude: number; longitude: number; price: number };
 
@@ -61,6 +63,7 @@ export class PropertiesService extends BaseService<Property, number> implements 
     private readonly propertyRepo: Repository<Property>,
     private readonly geocoder: PropertyGeocoderService,
     private readonly cache: AppCacheService,
+    private readonly indexNow: IndexNowService,
   ) {
     super(propertyRepo);
   }
@@ -68,7 +71,9 @@ export class PropertiesService extends BaseService<Property, number> implements 
   override async create(data: DeepPartial<Property>): Promise<Property> {
     const slug = await generateUniqueSlug(this.propertyRepo, data.slug || data.title);
     const coordinates = hasCoordinates(data) ? null : await this.locate(data);
-    return super.create({ ...withRegionOfCity(data), ...(coordinates ?? {}), slug });
+    const created = await super.create({ ...withRegionOfCity(data), ...(coordinates ?? {}), slug });
+    if (created.isActive) this.indexNow.notifyProperties([created.id]);
+    return created;
   }
 
   override async update(
@@ -95,7 +100,9 @@ export class PropertiesService extends BaseService<Property, number> implements 
         data = { ...data, ...(coordinates ?? (isLocationChanged ? { latitude: null, longitude: null } : {})) };
       }
     }
-    return super.update(id, withRegionOfCity(data), manager);
+    const updated = await super.update(id, withRegionOfCity(data), manager);
+    this.indexNow.notifyProperties([id], existing?.slug);
+    return updated;
   }
 
   async updateVisibility(ids: number[], isActive: boolean): Promise<{ updated: number }> {
@@ -107,6 +114,7 @@ export class PropertiesService extends BaseService<Property, number> implements 
       if (selected.length !== ids.length) throw new NotFoundException('Một số nhà đã chọn không còn trong danh sách.');
       const changed = selected.filter((property) => Boolean(property.isActive) !== isActive).map((property) => property.id);
       if (changed.length) await properties.update({ id: In(changed) }, { isActive });
+      this.indexNow.notifyProperties(changed);
       return { updated: changed.length };
     });
   }

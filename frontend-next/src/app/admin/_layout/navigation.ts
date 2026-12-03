@@ -101,6 +101,23 @@ export const adminNavigation: AdminNavGroup[] = [
     ],
   },
   {
+    label: 'SEO',
+    items: [
+      {
+        label: 'Sitemap & IndexNow',
+        href: adminRoutes.sitemap,
+        icon: 'sitemap',
+        permission: 'SETTING_LIST',
+      },
+      {
+        label: 'Mã theo dõi',
+        href: adminRoutes.trackingCodes,
+        icon: 'code',
+        permission: 'SETTING_LIST',
+      },
+    ],
+  },
+  {
     label: 'Hệ thống',
     items: [
       {

@@ -32,6 +32,8 @@ export const adminRoutes = {
   roles: adminCrudRoutes('roles'),
   permissions: adminPath('permissions'),
   settings: adminPath('settings'),
+  sitemap: adminPath('sitemap'),
+  trackingCodes: adminPath('tracking-codes'),
 } as const;
 
 const HOME = '/';

@@ -1,12 +1,14 @@
 /**
  * CRUD trang; tự sinh slug không trùng khi tạo hoặc khi đổi slug.
  * Dùng bởi: pages.controller.ts, pages.module.ts.
+ * Lưu ý: lưu xong thì báo IndexNow (Bing) URL trang (kèm slug cũ nếu đổi); trang nháp IndexNowService bỏ qua.
  */
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeepPartial, EntityManager, Repository } from 'typeorm';
 import { BaseService } from 'src/common/base/base.service';
 import { generateUniqueSlug } from 'src/common/helpers/slug.helper';
+import { IndexNowService } from '../seo/index-now.service';
 import { Page } from './entities/page.entity';
 
 @Injectable()
@@ -14,6 +16,7 @@ export class PagesService extends BaseService<Page, number> {
   constructor(
     @InjectRepository(Page)
     private readonly pageRepo: Repository<Page>,
+    private readonly indexNow: IndexNowService,
   ) {
     super(pageRepo);
   }
@@ -23,7 +26,9 @@ export class PagesService extends BaseService<Page, number> {
       this.pageRepo,
       data.slug || data.title,
     );
-    return super.create({ ...data, slug });
+    const created = await super.create({ ...data, slug });
+    this.indexNow.notifyPage(created.id);
+    return created;
   }
 
   override async update(
@@ -31,8 +36,8 @@ export class PagesService extends BaseService<Page, number> {
     data: DeepPartial<Page>,
     manager?: EntityManager,
   ): Promise<Page> {
+    const existing = await this.pageRepo.findOne({ where: { id } });
     if (data.slug !== undefined) {
-      const existing = await this.pageRepo.findOne({ where: { id } });
       const slugSource = data.slug || data.title || existing?.title || '';
       data = {
         ...data,
@@ -41,6 +46,8 @@ export class PagesService extends BaseService<Page, number> {
         }),
       };
     }
-    return super.update(id, data, manager);
+    const updated = await super.update(id, data, manager);
+    this.indexNow.notifyPage(id, existing?.slug);
+    return updated;
   }
 }

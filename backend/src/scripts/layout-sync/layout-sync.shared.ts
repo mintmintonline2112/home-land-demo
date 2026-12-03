@@ -13,6 +13,7 @@ import { Page } from 'src/modules/admin/pages/entities/page.entity';
 import { PageSection } from 'src/modules/admin/pages/entities/page-section.entity';
 import { SectionDefinition } from 'src/modules/admin/pages/entities/section-definition.entity';
 import { PageSectionsService } from 'src/modules/admin/pages/page-sections.service';
+import { IndexNowModule } from 'src/modules/admin/seo/index-now.module';
 
 export const DEFAULT_LAYOUT_FILE = resolve(
   process.cwd(),
@@ -51,6 +52,7 @@ export type LayoutFile = {
     AppConfigModule,
     DatabaseModule,
     TypeOrmModule.forFeature([Page, PageSection, SectionDefinition]),
+    IndexNowModule,
   ],
   providers: [PageSectionsService],
 })

@@ -38,6 +38,7 @@ export interface SiteSettings {
   } | null;
   socialLinks?: Partial<Record<'facebook' | 'youtube' | 'instagram' | 'tiktok', string>> | null;
   contactPage?: import('@/settings/contact-page').ContactPageConfig | null;
+  trackingCodes?: Partial<import('@/settings/tracking-codes').TrackingCodes> | null;
 }
 
 export const settingsService = {

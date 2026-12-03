@@ -3,7 +3,7 @@
  * Dùng bởi: page-sections.controller.ts, pages.module.ts, scripts/layout-sync (layout-import, layout-sync.shared).
  * Lưu ý: chặn trùng (pageId, sectionKey) trước để admin không gặp lỗi 500 "Duplicate entry" của MySQL.
  * Spec lấy theo metadata._component, không có thì theo sectionKey; component không có trong danh mục thì bỏ qua.
- * Key ngoài spec được giữ nguyên; metadata bản dịch được kiểm theo layout của bản gốc.
+ * Key ngoài spec được giữ nguyên; metadata bản dịch được kiểm theo layout của bản gốc. Lưu xong thì báo IndexNow URL của trang chứa section.
  */
 import {
   BadRequestException,
@@ -18,6 +18,7 @@ import {
   SectionDefinition,
   SectionFieldSpec,
 } from './entities/section-definition.entity';
+import { IndexNowService } from '../seo/index-now.service';
 
 type MetadataObject = Record<string, unknown>;
 
@@ -123,6 +124,7 @@ export class PageSectionsService extends BaseService<PageSection, number> {
     sectionRepo: Repository<PageSection>,
     @InjectRepository(SectionDefinition)
     private readonly definitionRepo: Repository<SectionDefinition>,
+    private readonly indexNow: IndexNowService,
   ) {
     super(sectionRepo);
   }
@@ -222,7 +224,9 @@ export class PageSectionsService extends BaseService<PageSection, number> {
       data.metadata,
       data.translations,
     );
-    return super.create(data);
+    const created = await super.create(data);
+    this.indexNow.notifyPage(created.pageId);
+    return created;
   }
 
   async update(
@@ -253,6 +257,8 @@ export class PageSectionsService extends BaseService<PageSection, number> {
       );
     }
 
-    return super.update(id, data, manager);
+    const updated = await super.update(id, data, manager);
+    this.indexNow.notifyPage(updated.pageId ?? current?.pageId);
+    return updated;
   }
 }

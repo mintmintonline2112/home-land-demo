@@ -1,6 +1,7 @@
 /**
  * Tạo / sửa bài viết blog: upload ảnh bìa nếu có file mới, sinh slug không trùng.
  * Dùng bởi: blog-posts.controller.ts.
+ * Lưu ý: lưu xong thì báo IndexNow (Bing) URL bài, kèm slug cũ nếu đổi slug; bài chưa đăng / hẹn giờ thì IndexNowService bỏ qua.
  */
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -8,6 +9,7 @@ import { DeepPartial, Repository } from 'typeorm';
 import { BaseService } from 'src/common/base/base.service';
 import { UploadImageService } from 'src/modules/upload-image/upload-image.service';
 import { generateUniqueSlug } from 'src/common/helpers/slug.helper';
+import { IndexNowService } from '../seo/index-now.service';
 import { BlogPost } from './entities/blog-post.entity';
 
 @Injectable()
@@ -16,6 +18,7 @@ export class BlogPostsService extends BaseService<BlogPost, number> {
     @InjectRepository(BlogPost)
     private readonly postRepo: Repository<BlogPost>,
     private readonly uploadImageService: UploadImageService,
+    private readonly indexNow: IndexNowService,
   ) {
     super(postRepo);
   }
@@ -40,7 +43,9 @@ export class BlogPostsService extends BaseService<BlogPost, number> {
       coverImagePath: coverImagePath || undefined,
       slug,
     };
-    return this.postRepo.save(this.postRepo.create(entity));
+    const created = await this.postRepo.save(this.postRepo.create(entity));
+    this.indexNow.notifyPost(created.id);
+    return created;
   }
 
   async updatePost(
@@ -72,11 +77,13 @@ export class BlogPostsService extends BaseService<BlogPost, number> {
       );
     }
 
-    return this.postRepo.save({
+    const updated = await this.postRepo.save({
       ...existing,
       ...dto,
       coverImagePath,
       slug,
     });
+    this.indexNow.notifyPost(id, existing.slug);
+    return updated;
   }
 }
